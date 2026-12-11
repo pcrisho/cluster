@@ -5,13 +5,8 @@ import {
   type onStoreDocumentPayload,
 } from "@hocuspocus/server"
 import { CollabApiError, type ApiClient } from "../api-client"
-import {
-  InvalidContentError,
-  encodeState,
-  fieldsToYdoc,
-  replaceFields,
-  ydocToRepairedFields,
-} from "../convert"
+import { codecFor } from "../codecs"
+import { InvalidContentError, encodeState } from "../convert"
 import { parseDocumentName } from "../document-name"
 import type { Log } from "../log"
 
@@ -61,7 +56,7 @@ export function createDocumentHooks(
     let loaded = await api.loadDocument(kind, id)
     if (loaded.ydoc) return loaded.ydoc
 
-    const state = encodeState(fieldsToYdoc(loaded.fields))
+    const state = encodeState(codecFor(kind).fieldsToYdoc(loaded.fields))
     try {
       await api.seedDocument(kind, id, state)
       return state
@@ -133,21 +128,22 @@ export function createDocumentHooks(
       userId: author?.context?.userId,
     })
     const lastGood = await api.loadDocument(kind, id)
-    replaceFields(document, lastGood.fields)
+    codecFor(kind).replaceFields(document, lastGood.fields)
   }
 
   const onStoreDocument = async (payload: onStoreDocumentPayload) => {
     const { documentName, document } = payload
     if (deleted.has(documentName)) return
     const { kind, id } = parseDocumentName(documentName)
+    const codec = codecFor(kind)
 
     let fields
     try {
-      const read = ydocToRepairedFields(document)
+      const read = codec.ydocToRepairedFields(document)
       fields = read.fields
       if (read.repaired) {
         // Concurrent edits left an empty container: clean the live document so everyone converges.
-        replaceFields(document, fields)
+        codec.replaceFields(document, fields)
         log("structure-repaired", { documentName })
       }
     } catch (error) {

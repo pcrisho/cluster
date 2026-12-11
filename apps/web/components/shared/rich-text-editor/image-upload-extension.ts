@@ -3,7 +3,9 @@
 import { toast } from "sonner"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
+import { ReactNodeViewRenderer } from "@tiptap/react"
 
+import { ImageBlockView } from "@/components/shared/rich-text-editor/ImageBlockView"
 import { bodyUploadKind, uploadProblem } from "@/lib/documents/file-types"
 import { ImageWithUrl } from "@/lib/rich-text/image-view"
 import { getErrorMessage } from "@/lib/api"
@@ -26,6 +28,14 @@ export interface FileUploadOptions {
  * lives under `components/shared/` because every editor reuses it.
  */
 export const ImageUpload = ImageWithUrl.extend<FileUploadOptions>({
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageBlockView, {
+      stopEvent: ({ event }) =>
+        event.target instanceof HTMLElement &&
+        Boolean(event.target.closest("button, input")),
+    })
+  },
+
   addProseMirrorPlugins() {
     const opts = this.options
     return [

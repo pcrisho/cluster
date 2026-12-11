@@ -1,6 +1,8 @@
 import {
   Building2Icon,
   BriefcaseIcon,
+  GlobeIcon,
+  GraduationCapIcon,
   HistoryIcon,
   NetworkIcon,
   PaletteIcon,
@@ -42,12 +44,14 @@ const organization: SettingsItem[] = [
   { label: "areas", href: "/settings/areas", icon: NetworkIcon },
   { label: "positions", href: "/settings/positions", icon: BriefcaseIcon },
   { label: "assignments", href: "/settings/assignments", icon: UserCogIcon },
+  { label: "externals", href: "/settings/externals", icon: GlobeIcon },
   { label: "appearance", href: "/settings/appearance", icon: PaletteIcon },
   { label: "activity", href: "/settings/activity", icon: HistoryIcon },
 ]
 
 const instance: SettingsItem[] = [
   { label: "instance", href: "/settings/instance", icon: ServerCogIcon },
+  { label: "learners", href: "/settings/learners", icon: GraduationCapIcon },
 ]
 
 /** Settings sections the user may open; sections without items are dropped. */

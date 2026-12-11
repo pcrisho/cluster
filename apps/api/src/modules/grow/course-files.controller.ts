@@ -19,10 +19,12 @@ import {
 import { FileUpload } from "../storage/file-rules";
 import { CourseFilesService } from "./course-files.service";
 
-/** The one route that may take an hour to receive its body (`main.ts` keeps every other at 5 min). */
+/** The video uploads, the only routes that may take an hour to receive their body (`main.ts` keeps every other at 5 min). */
 export const isLessonVideoUpload = (req: Pick<Request, "method" | "path">) =>
   req.method === "PUT" &&
-  /^\/api\/v1\/grow\/steps\/[^/]+\/video$/.test(req.path);
+  /^\/api\/v1\/grow\/(steps\/[^/]+\/video|courses\/[^/]+\/videos)$/.test(
+    req.path,
+  );
 
 @RequireModule(ModuleKey.GROW)
 @Controller("grow")
@@ -39,6 +41,18 @@ export class CourseFilesController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.files.upload(user, id, file);
+  }
+
+  /** A video for a lesson's text, sent like the lesson's video; returns `{ key, name, size }` to put in a video block. */
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @Put("courses/:id/videos")
+  uploadInlineVideo(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Query("name") name: unknown,
+    @Req() req: Request,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.files.uploadInlineVideo(user, id, req, name);
   }
 
   /**

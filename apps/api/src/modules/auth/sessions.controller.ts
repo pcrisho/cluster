@@ -11,12 +11,17 @@ import {
 } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Request } from "express";
-import { CurrentUser, type AuthenticatedUser } from "../../common/decorators";
+import {
+  AllowExternal,
+  CurrentUser,
+  type AuthenticatedUser,
+} from "../../common/decorators";
 import { clientOf } from "./auth.controller";
 import { AuthEventsService } from "./auth-events.service";
 import { SessionService } from "./session.service";
 
 /** The signed-in person's own sessions (docs/specs/auth/hardening R-11). Someone else's id is a 404. */
+@AllowExternal()
 @Controller("auth/sessions")
 export class SessionsController {
   constructor(

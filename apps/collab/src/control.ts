@@ -6,6 +6,7 @@ import type {
 import { createHash, timingSafeEqual } from "node:crypto"
 import { recheck, type RecheckScope } from "./access"
 import { CollabApiError, type ApiClient } from "./api-client"
+import { isWhiteboard } from "./codecs"
 import { InvalidContentError, replaceBody } from "./convert"
 import { parseDocumentName } from "./document-name"
 import { DELETED } from "./hooks/documents"
@@ -115,6 +116,9 @@ export function createControl(deps: ControlDeps) {
   ) {
     if (typeof body !== "object" || body === null)
       throw new BadRequest("body is required")
+    // Restoring a version replaces a rich-text body; whiteboards have no versions.
+    if (isWhiteboard(parseDocumentName(documentName).kind))
+      throw new BadRequest("whiteboards cannot be replaced")
     const direct = await instance.openDirectConnection(documentName, {})
     try {
       await direct.transact((document) => replaceBody(document, body))

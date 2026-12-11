@@ -16,6 +16,7 @@
     "prisma:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
     "storage:sweep-images": "dotenv -e ../../.env -- tsx src/scripts/sweep-page-images.ts",
     "storage:sweep-lesson-files": "dotenv -e ../../.env -- tsx src/scripts/sweep-lesson-files.ts",
+    "storage:move-document-keys": "dotenv -e ../../.env -- tsx src/scripts/move-document-keys.ts",
     "auth:reset-mfa": "dotenv -e ../../.env -- tsx src/scripts/reset-mfa.ts",
     "auth:access-link": "dotenv -e ../../.env -- tsx src/scripts/access-link.ts",
     "auth:sweep": "dotenv -e ../../.env -- tsx src/scripts/sweep-auth.ts",
@@ -61,11 +62,12 @@
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
+    "saxes": "^5.0.1",
     "sharp": "^0.35.5",
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "@hocuspocus/provider": "^4.7.1",
+    "@hocuspocus/provider": "^4.9.0",
     "@nestjs/cli": "^11.0.5",
     "@nestjs/schematics": "^11.0.5",
     "@nestjs/testing": "^11.0.11",

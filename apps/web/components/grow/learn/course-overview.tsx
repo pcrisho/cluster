@@ -101,6 +101,8 @@ export function CourseOverview({
         })
       : contentSummary,
   ].join(" · ")
+  // Prerequisites not completed: the course cannot be started yet.
+  const locked = !preview && course.lockedBy.length > 0
   const hasStatusPanel =
     (!preview &&
       (!!course.enrollment || course.mandatory || !!course.certificate)) ||
@@ -120,6 +122,27 @@ export function CourseOverview({
           <ArchiveIcon />
           <AlertTitle>{t("archivedTitle")}</AlertTitle>
           <AlertDescription>{t("archivedDescription")}</AlertDescription>
+        </Alert>
+      )}
+      {locked && (
+        <Alert>
+          <LockIcon />
+          <AlertTitle>{t("lockedTitle")}</AlertTitle>
+          <AlertDescription>
+            <p>{t("lockedDescription")}</p>
+            <ul className="flex flex-col gap-1">
+              {course.lockedBy.map((required) => (
+                <li key={required.id}>
+                  <Link
+                    href={`/grow/courses/${required.id}`}
+                    className="font-medium text-foreground underline underline-offset-4"
+                  >
+                    {required.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
         </Alert>
       )}
 
@@ -213,7 +236,7 @@ export function CourseOverview({
                               !!course.enrollment &&
                               course.nextStepId === step.id
                             }
-                            linked={!archived}
+                            linked={!archived && !locked}
                             preview={preview}
                           />
                         ))}
@@ -424,6 +447,13 @@ function PrimaryAction({
         <Link href={stepHref(course.id, first.id, false)}>
           {t("reviewCourse")}
         </Link>
+      </Button>
+    )
+  if (course.lockedBy.length > 0)
+    return (
+      <Button disabled>
+        <LockIcon data-icon="inline-start" />
+        {t("startCourse")}
       </Button>
     )
   if (course.enrollment) {

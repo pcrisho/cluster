@@ -9,8 +9,15 @@ import type { AuthenticatedUser } from "../../common/decorators";
 import { PrismaService } from "../../prisma/prisma.service";
 import { principalWhere, type PrincipalContext } from "../org/principal";
 import { PrincipalService } from "../org/principal.service";
-import { byUrgency, derivedState, effectiveDue } from "./assignment-resolution";
+import {
+  assignmentsOf,
+  byUrgency,
+  derivedState,
+  effectiveDue,
+} from "./assignment-resolution";
+import { reachedWhere } from "./course-access";
 import { CourseAccessService } from "./course-access.service";
+import { CourseRequirementsService } from "./course-requirements.service";
 import { courseSettings, quizForLearner } from "./course-dto";
 import { certificateDto } from "./certificates.service";
 import { CourseProgressService } from "./course-progress.service";
@@ -48,12 +55,21 @@ const RECOMMENDED = 3;
 const PENDING_SHORTCUTS = 5;
 
 /** Who the learner is for assignments: principals, when they last changed area or position, and today in their organization. */
-interface Reach {
+export interface Reach {
   ctx: PrincipalContext;
   assignmentChangedAt: Date | null;
   timeZone: string;
   today: DateOnly;
 }
+
+/** The learner's assignments on the published paths holding a course. */
+const pathAssignmentsInclude = (ctx: PrincipalContext) =>
+  ({
+    where: { path: { status: CourseStatus.PUBLISHED } },
+    select: {
+      path: { select: { assignments: { where: principalWhere(ctx) } } },
+    },
+  }) satisfies Prisma.Course$pathLinksArgs;
 
 const cardInclude = (userId: string, ctx: PrincipalContext) =>
   ({
@@ -67,6 +83,7 @@ const cardInclude = (userId: string, ctx: PrincipalContext) =>
       },
     },
     assignments: { where: principalWhere(ctx) },
+    pathLinks: pathAssignmentsInclude(ctx),
     enrollments: {
       where: { userId },
       include: { progress: { select: { stepId: true } } },
@@ -85,6 +102,7 @@ export class LearningService {
     private readonly access: CourseAccessService,
     private readonly principals: PrincipalService,
     private readonly progress: CourseProgressService,
+    private readonly requirements: CourseRequirementsService,
   ) {}
 
   /** Required (mandatory assignments), in progress (voluntary) and a few recommendations. Archived courses never appear. */
@@ -159,13 +177,13 @@ export class LearningService {
 
   /** Mandatory courses assigned to the user, most urgent first. Archived and draft courses never appear. */
   private async requiredCards(user: AuthenticatedUser, reach: Reach) {
+    // Assignments never reach external learners (docs/specs/grow/public-courses E8).
+    if (user.isExternal) return [];
     const courses = await this.prisma.course.findMany({
       where: {
         organizationId: user.orgId,
         status: CourseStatus.PUBLISHED,
-        assignments: {
-          some: { ...principalWhere(reach.ctx), mandatory: true },
-        },
+        ...reachedWhere({ ...principalWhere(reach.ctx), mandatory: true }),
       },
       include: cardInclude(user.id, reach.ctx),
     });
@@ -217,12 +235,17 @@ export class LearningService {
       ? await this.access.requireCourse(user, courseId, "MANAGE")
       : await this.learnerCourse(user, courseId);
     const reach = await this.reach(user);
-    const [assignments, state] = await Promise.all([
-      this.prisma.courseAssignment.findMany({
-        where: { courseId, ...principalWhere(reach.ctx) },
+    const [links, state] = await Promise.all([
+      this.prisma.course.findUniqueOrThrow({
+        where: { id: courseId },
+        select: {
+          assignments: { where: principalWhere(reach.ctx) },
+          pathLinks: pathAssignmentsInclude(reach.ctx),
+        },
       }),
       this.progress.state(courseId, user.id),
     ]);
+    const assignments = assignmentsOf(links);
     const { sections, ordered } = state;
     // A preview shows the course as someone who has not started it.
     const enrollment = preview ? null : state.enrollment;
@@ -251,10 +274,18 @@ export class LearningService {
       reach.assignmentChangedAt,
       reach.timeZone,
     );
+    // Whoever started the course, or previews it, is never blocked (P7).
+    const lockedBy =
+      preview || enrollment
+        ? []
+        : ((await this.requirements.blockersFor(user, [courseId])).get(
+            courseId,
+          ) ?? []);
     return {
       ...courseSettings(course),
       canManage,
       preview,
+      lockedBy,
       mandatory: due.mandatory,
       dueAt: due.dueAt,
       isNew: this.isNew(due.since, enrollment),
@@ -321,7 +352,7 @@ export class LearningService {
     }
   }
 
-  private async reach(user: AuthenticatedUser): Promise<Reach> {
+  async reach(user: AuthenticatedUser): Promise<Reach> {
     const [ctx, profile, org] = await Promise.all([
       this.principals.contextFor(user.id, user.orgId),
       this.prisma.userProfile.findUnique({
@@ -346,7 +377,7 @@ export class LearningService {
     const enrollment = course.enrollments[0] ?? null;
     const done = new Set(enrollment?.progress.map((p) => p.stepId));
     const due = effectiveDue(
-      course.assignments,
+      assignmentsOf(course),
       reach.assignmentChangedAt,
       reach.timeZone,
     );

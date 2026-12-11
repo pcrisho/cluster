@@ -9,6 +9,7 @@ import {
   ShieldIcon,
   CodeIcon,
   PaletteIcon,
+  ShapesIcon,
   FileTextIcon,
   BriefcaseIcon,
   GraduationCapIcon,
@@ -112,6 +113,11 @@ export const SPACE_ICONS = [
     value: "palette",
     Icon: PaletteIcon,
     keywords: "design art paleta diseño arte",
+  },
+  {
+    value: "shapes",
+    Icon: ShapesIcon,
+    keywords: "whiteboard diagram drawing pizarra diagrama dibujo",
   },
   {
     value: "file-text",

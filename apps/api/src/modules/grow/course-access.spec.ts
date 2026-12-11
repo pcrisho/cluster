@@ -2,6 +2,7 @@ import { CourseStatus } from "@prisma/client";
 import {
   courseAccess,
   decide,
+  externalCourseWhere,
   isCourseManager,
   visibleCourseWhere,
 } from "./course-access";
@@ -18,6 +19,48 @@ describe("isCourseManager", () => {
     expect(
       isCourseManager({ role: "MANAGER", capabilities: ["KNOW_SPACE_CREATE"] }),
     ).toBe(false);
+  });
+
+  it("is never an external learner, whatever the row says", () => {
+    expect(
+      isCourseManager({
+        role: "ADMIN",
+        capabilities: ["GROW_COURSE_MANAGE"],
+        isExternal: true,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("externalCourseWhere", () => {
+  const on = {
+    availableModules: ["GROW" as const],
+    publicCoursesAllowed: true,
+  };
+
+  it("is published courses of the organization, public-visible or enrolled by them", () => {
+    const where = externalCourseWhere("org-1", "u-1", on);
+    expect(where).toMatchObject({
+      organizationId: "org-1",
+      status: CourseStatus.PUBLISHED,
+    });
+    expect(where.OR).toEqual([
+      expect.objectContaining({ public: true, restricted: false }),
+      { enrollments: { some: { userId: "u-1" } } },
+    ]);
+    // No assignment or path branch.
+    expect(JSON.stringify(where)).not.toMatch(/assignments|pathLinks/);
+  });
+
+  it("keeps only enrolled courses when the instance switch is off", () => {
+    const where = externalCourseWhere("org-1", "u-1", {
+      ...on,
+      publicCoursesAllowed: false,
+    });
+    expect(where.OR).toEqual([
+      { id: { in: [] } },
+      { enrollments: { some: { userId: "u-1" } } },
+    ]);
   });
 });
 
@@ -135,22 +178,33 @@ describe("visibleCourseWhere", () => {
     });
   });
 
-  it("gives learners published courses that are open or assigned to them", () => {
+  it("gives learners published courses that are open or assigned to them, directly or through a published path", () => {
+    const mine = {
+      OR: [
+        { userId: "u1" },
+        { orgNodeId: { in: ["a2", "a1"] } },
+        { positionId: "p1" },
+      ],
+    };
     expect(visibleCourseWhere("o1", false, ctx)).toEqual({
       organizationId: "o1",
       status: CourseStatus.PUBLISHED,
       OR: [
         { restricted: false },
         {
-          assignments: {
-            some: {
-              OR: [
-                { userId: "u1" },
-                { orgNodeId: { in: ["a2", "a1"] } },
-                { positionId: "p1" },
-              ],
+          OR: [
+            { assignments: { some: mine } },
+            {
+              pathLinks: {
+                some: {
+                  path: {
+                    status: CourseStatus.PUBLISHED,
+                    assignments: { some: mine },
+                  },
+                },
+              },
             },
-          },
+          ],
         },
       ],
     });

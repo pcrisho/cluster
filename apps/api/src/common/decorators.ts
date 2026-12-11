@@ -19,6 +19,8 @@ export interface AuthenticatedUser {
   capabilities: Capability[];
   /** Effective language: the person's choice, else the instance default (common/locale.ts). */
   locale: Locale;
+  /** An external learner's member row (`learnerAccountId` set): GROW only, `@AllowExternal` routes only. */
+  isExternal: boolean;
   /** The session the request's token belongs to (the `sid`); absent only on collab's internal recheck. */
   sessionId?: string;
 }
@@ -46,6 +48,13 @@ export const MODULE_KEY = "module";
 /** Returns 403 when the module is disabled for the instance or the user's organization. */
 export const RequireModule = (module: ModuleKey) =>
   SetMetadata(MODULE_KEY, module);
+
+export const ALLOW_EXTERNAL_KEY = "allowExternal";
+/**
+ * Opens a route (or controller) to external learners; every other authenticated route refuses them
+ * (`403 EXTERNAL_NOT_ALLOWED`, docs/specs/grow/public-courses E8). The route still decides what they may see.
+ */
+export const AllowExternal = () => SetMetadata(ALLOW_EXTERNAL_KEY, true);
 
 export const ALLOW_FILE_COOKIE_KEY = "allowFileCookie";
 /**

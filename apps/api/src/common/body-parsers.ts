@@ -18,6 +18,11 @@ export function configureBodyParsers(app: INestApplication): void {
     /^\/api\/v1\/grow\/(sections\/[^/]+\/steps|steps\/[^/]+)$/,
     json({ limit: "1mb" }),
   );
+  // Whiteboard previews: a light and a dark SVG of up to 2 MB each.
+  app.use(
+    /^\/api\/v1\/know\/whiteboards\/[^/]+\/preview$/,
+    json({ limit: "5mb" }),
+  );
   // Quiz answers: up to 200 written answers of 5 000 characters.
   app.use(/^\/api\/v1\/grow\/attempts\/[^/]+\/submit$/, json({ limit: "1mb" }));
   app.use(json({ limit: "100kb" }));

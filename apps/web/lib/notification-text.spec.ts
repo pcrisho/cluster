@@ -59,4 +59,14 @@ describe("notificationText", () => {
     }
     expect(notificationText(old, es).title).toBe("You were assigned X")
   })
+
+  it("renders raw @[Name](uuid) mention markup in notification bodies as @Name", () => {
+    const n = {
+      type: "know:comment:mentioned",
+      title: 'Admin mentioned you on "Runbook"',
+      body: "@[Ana Torres](b9e94269-f67c-490e-bc5d-e4583656ad84) hola q tal",
+      payload: { params: { name: "Admin", pageTitle: "Runbook" } },
+    }
+    expect(notificationText(n, es).body).toBe("@Ana Torres hola q tal")
+  })
 })

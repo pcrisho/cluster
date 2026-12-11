@@ -101,8 +101,55 @@ export interface Organization {
   memberCount: number
   enabledModules: ModuleKey[]
   availableModules: ModuleKey[]
+  /** Instance-level master switch for KNOW comments. */
+  knowCommentsAllowed: boolean
+  /** Organization-level switch for KNOW comments. */
+  knowCommentsEnabled: boolean
   /** Main-node isolation: the instance allows it, whether the organization turned it on, and active people with no main node. */
   isolation: { allowed: boolean; enabled: boolean; peopleWithoutNode: number }
+  /** The instance allows public courses (docs/specs/grow/public-courses). */
+  publicCoursesAllowed: boolean
+  /** The organization shows its public courses. */
+  publicCoursesEnabled: boolean
+  /** No new external learners for now. */
+  externalSignupPaused: boolean
+}
+
+/** An external learner of the organization (`GET /org/externals`). */
+export interface OrgExternal {
+  id: string
+  name: string
+  email: string
+  createdAt: string
+  /** False once an ADMIN removed them. */
+  active: boolean
+}
+
+/** A learner account across organizations (`GET /instance/learners`). */
+export interface InstanceLearner {
+  id: string
+  email: string
+  firstName: string
+  lastName: string
+  createdAt: string
+  lastSignInAt: string | null
+  blockedAt: string | null
+  /** `active` false: removed from that organization. */
+  organizations: { id: string; name: string; active: boolean }[]
+}
+
+/** A searchable list with a fixed page size. */
+export interface SearchPage<T> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+const searchPageQuery = (q: string, page: number) => {
+  const params = new URLSearchParams({ page: String(page) })
+  if (q.trim()) params.set("q", q.trim())
+  return params.toString()
 }
 
 export interface ActivityEntry {
@@ -190,8 +237,16 @@ export interface InstanceSettings extends Omit<PublicInstance, "theme">, Seeds {
   orgThemingAllowed: boolean
   /** Organizations may isolate their main nodes (docs/specs/org/node-partitions). */
   nodeIsolationAllowed: boolean
+  /** Organizations may enable inline and page-level comments in KNOW. */
+  knowCommentsAllowed: boolean
   /** Refuse new passwords found in Have I Been Pwned. */
   passwordBreachCheck: boolean
+  /** Master switch of public courses. */
+  publicCoursesAllowed: boolean
+  /** External learners may sign up. */
+  learnerSignupOpen: boolean
+  /** Most external members one organization may have. */
+  externalCapPerOrg: number
 }
 
 export interface InstanceOrganization {
@@ -221,6 +276,9 @@ export const adminApi = {
         | "locale"
         | "requireAdminMfa"
         | "memberProfileEditing"
+        | "knowCommentsEnabled"
+        | "publicCoursesEnabled"
+        | "externalSignupPaused"
       >
     > & {
       /** Write-only: the response carries `isolation.enabled` instead. */
@@ -329,6 +387,24 @@ export const adminApi = {
     id: string,
     data: { name?: string; isActive?: boolean; themingEnabled?: boolean }
   ) => api.patch(`/instance/organizations/${id}`, data),
+
+  listInstanceLearners: (q: string, page: number) =>
+    api.get<SearchPage<InstanceLearner>>(
+      `/instance/learners?${searchPageQuery(q, page)}`
+    ),
+  /** Blocking ends every session of the account. */
+  setLearnerBlocked: (id: string, blocked: boolean) =>
+    api.post<InstanceLearner>(
+      `/instance/learners/${id}/${blocked ? "block" : "unblock"}`,
+      {}
+    ),
+
+  listExternals: (q: string, page: number) =>
+    api.get<SearchPage<OrgExternal>>(
+      `/org/externals?${searchPageQuery(q, page)}`
+    ),
+  /** Removes them from this organization only; their progress stays for reports. */
+  removeExternal: (userId: string) => api.del<void>(`/org/externals/${userId}`),
 
   /** Signs out every other session; this device keeps working with the new session it returns. */
   changePassword: async (currentPassword: string, newPassword: string) => {

@@ -3,10 +3,11 @@ import { buildDirectoryWhere } from "./directory-filters"
 import { ListFilterOp, TextFilterOp } from "./dto/directory-query.dto"
 
 describe("buildDirectoryWhere", () => {
-  it("always scopes to the organization's active members", () => {
+  it("always scopes to the organization's active members, never external learners", () => {
     expect(buildDirectoryWhere("org-1", {})).toEqual({
       organizationId: "org-1",
       isActive: true,
+      learnerAccountId: null,
       AND: [],
     })
   })

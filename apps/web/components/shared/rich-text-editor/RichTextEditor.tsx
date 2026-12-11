@@ -12,11 +12,15 @@ import { EditorContent, useEditor, type Editor } from "@tiptap/react"
 
 import { BubbleToolbar } from "@/components/shared/rich-text-editor/BubbleToolbar"
 import { EditorDragHandle } from "@/components/shared/rich-text-editor/EditorDragHandle"
+import { EmbedPastePrompt } from "@/components/shared/rich-text-editor/EmbedPastePrompt"
+import { EmbedUrlDialog } from "@/components/shared/rich-text-editor/EmbedUrlDialog"
+import { TableToolbar } from "@/components/shared/rich-text-editor/TableToolbar"
 import { parseRichText, serializeRichText } from "@/lib/rich-text/content"
 import {
   useEditorExtensions,
   type EditorCallbacks,
 } from "@/components/shared/rich-text-editor/use-editor-extensions"
+import type { PageMentionsConfig } from "@/lib/rich-text/extensions-client"
 import type { RichTextDoc } from "@/lib/rich-text/types"
 
 export interface RichTextEditorProps extends EditorCallbacks {
@@ -29,8 +33,8 @@ export interface RichTextEditorProps extends EditorCallbacks {
   /** Placeholder shown when the editor is empty. */
   placeholder?: string
   className?: string
-  /** The `@` popup that links KNOW pages; default on. */
-  pageMentions?: boolean
+  /** The `@`/`[[` popup that links KNOW pages; default on. */
+  pageMentions?: PageMentionsConfig
 }
 
 /** Module constant: useEditor calls setOptions() whenever this identity changes. */
@@ -65,6 +69,7 @@ export const RichTextEditor = memo(function RichTextEditor({
   onCreatePage,
   className,
   pageMentions,
+  lessonVideo,
 }: RichTextEditorProps) {
   // Pin the initial document on mount via a ref so subsequent
   // re-renders of the parent (which often re-serialise to a new
@@ -103,6 +108,7 @@ export const RichTextEditor = memo(function RichTextEditor({
     onImageUpload,
     onFileUpload,
     onCreatePage,
+    lessonVideo,
   })
   const editor = useEditor({
     extensions,
@@ -123,7 +129,10 @@ export const RichTextEditor = memo(function RichTextEditor({
     <>
       <EditorContent editor={editor} className={className ?? "w-full"} />
       {editor && <BubbleToolbar editor={editor} />}
+      {editor && <TableToolbar editor={editor} />}
       {editor && <EditorDragHandle editor={editor} />}
+      {editor && <EmbedUrlDialog editor={editor} />}
+      {editor && <EmbedPastePrompt editor={editor} />}
     </>
   )
 })

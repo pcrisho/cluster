@@ -1,13 +1,31 @@
-import { api } from "./api"
+import { api, requestFile } from "./api"
+import type { CommentsPolicy } from "./know-comments-api"
 import type { Principal, PrincipalType } from "./org-api"
 
 export type SpaceIconType = "LUCIDE" | "EMOJI"
 export type PageStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED"
 export type AccessRole = "VIEWER" | "EDITOR" | "MANAGER"
+export type PageAccessRole = "VIEWER" | "EDITOR"
 export interface AccessEntry {
   id: string
   role: AccessRole
   principal: Principal
+}
+export interface PageAccessEntry {
+  id: string
+  role: PageAccessRole
+  principal: Principal
+}
+export interface RestrictedAncestor {
+  id: string
+  title: string
+}
+export interface PageAccessSummary {
+  restricted: boolean
+  inheritedFrom: RestrictedAncestor[]
+  spaceRestricted: boolean
+  entries: PageAccessEntry[]
+  hiddenCount: number
 }
 
 export interface Space {
@@ -19,6 +37,7 @@ export interface Space {
   descriptionContent: unknown | null
   /** Only administrators and the people in the access list can read a restricted space. */
   restricted: boolean
+  commentsEnabled?: boolean
   /** What the signed-in user can do here. */
   myRole: AccessRole
   organizationId: string
@@ -35,6 +54,7 @@ export interface UpdateSpacePayload {
   iconType?: SpaceIconType
   emoji?: string | null
   restricted?: boolean
+  commentsEnabled?: boolean
 }
 
 export interface UploadedImage {
@@ -43,14 +63,35 @@ export interface UploadedImage {
 }
 
 export type PageIconType = "LUCIDE" | "EMOJI"
+/** DOCUMENT pages hold a rich-text body; WHITEBOARD pages hold one Excalidraw board. */
+export type PageKind = "DOCUMENT" | "WHITEBOARD"
+
+/** An Excalidraw board: a WHITEBOARD page's (standalone) or one embedded in a document. */
+export interface Whiteboard {
+  id: string
+  pageId: string
+  isStandalone: boolean
+  title: string
+  scene: unknown
+  previewRevision: number
+  updatedAt: string
+}
 
 export interface PageTreeNode {
   id: string
   title: string
+  kind?: PageKind
+  /** The board of a WHITEBOARD page. */
+  whiteboardId?: string
   status: PageStatus
   order: number
   parentId: string | null
   authorId: string
+  restricted?: boolean
+  commentsEnabled?: boolean
+  commentsPolicy?: CommentsPolicy
+  inheritedRestricted?: boolean
+  myRole?: AccessRole
   createdAt: string
   updatedAt: string
   publishedAt: string | null
@@ -62,10 +103,25 @@ export interface PageTreeNode {
   _count: { children: number; versions: number }
 }
 
+export interface PageBacklink {
+  id: string
+  title: string
+  status: PageStatus
+  iconType: PageIconType
+  icon: string | null
+  emoji: string | null
+  spaceId: string
+  spaceName: string
+  updatedAt: string
+}
+
 export interface PageDetail {
   id: string
   title: string
   content: unknown
+  kind?: PageKind
+  /** The board of a WHITEBOARD page. */
+  whiteboardId?: string
   status: PageStatus
   order: number
   spaceId: string
@@ -74,10 +130,19 @@ export interface PageDetail {
   icon: string | null
   emoji: string | null
   authorId: string
+  restricted?: boolean
+  commentsEnabled?: boolean
+  commentsPolicy?: CommentsPolicy
+  inheritedRestricted?: boolean
+  inheritedFrom?: RestrictedAncestor[]
+  myRole?: AccessRole
   createdAt: string
   updatedAt: string
   publishedAt: string | null
-  space: Pick<Space, "id" | "name" | "icon" | "iconType" | "emoji" | "myRole">
+  space: Pick<
+    Space,
+    "id" | "name" | "icon" | "iconType" | "emoji" | "myRole" | "commentsEnabled"
+  >
   author: {
     id: string
     firstName: string
@@ -85,7 +150,12 @@ export interface PageDetail {
     avatarUrl: string | null
   }
   tags: { tag: { id: string; name: string } }[]
-  _count: { versions: number; children: number }
+  _count: {
+    versions: number
+    children: number
+    comments?: number
+    openComments?: number
+  }
 }
 
 /** A saved version as listed: no body. */
@@ -173,12 +243,41 @@ export const knowApi = {
   removeAccess: (spaceId: string, entryId: string) =>
     api.del<void>(`/know/spaces/${spaceId}/access/${entryId}`),
 
+  // Per-page sharing (space managers and administrators)
+  getPageAccess: (pageId: string) =>
+    api.get<PageAccessSummary>(`/know/pages/${pageId}/access`),
+
+  setPageRestricted: (pageId: string, restricted: boolean) =>
+    api.patch<PageAccessSummary>(`/know/pages/${pageId}/access`, {
+      restricted,
+    }),
+
+  addPageAccess: (
+    pageId: string,
+    data: {
+      principalType: PrincipalType
+      principalId: string
+      role: PageAccessRole
+    }
+  ) => api.post<PageAccessEntry>(`/know/pages/${pageId}/access`, data),
+
+  setPageAccessRole: (pageId: string, entryId: string, role: PageAccessRole) =>
+    api.patch<PageAccessEntry>(`/know/pages/${pageId}/access/${entryId}`, {
+      role,
+    }),
+
+  removePageAccess: (pageId: string, entryId: string) =>
+    api.del<void>(`/know/pages/${pageId}/access/${entryId}`),
+
   // Pages
   getPageTree: (spaceId: string) =>
     api.get<ApiResponse<PageTreeNode[]>>(`/know/spaces/${spaceId}/pages`),
 
   getPage: (id: string) =>
     api.get<ApiResponse<PageDetail>>(`/know/pages/${id}`),
+
+  getPageBacklinks: (id: string) =>
+    api.get<ApiResponse<PageBacklink[]>>(`/know/pages/${id}/backlinks`),
 
   createPage: (
     spaceId: string,
@@ -191,8 +290,44 @@ export const knowApi = {
       iconType?: PageIconType
       icon?: string
       emoji?: string
+      kind?: PageKind
     }
   ) => api.post<ApiResponse<PageDetail>>(`/know/spaces/${spaceId}/pages`, data),
+
+  // Whiteboards (embedded boards, pasted images, previews)
+  createWhiteboard: (pageId: string, title?: string) =>
+    api.post<
+      ApiResponse<
+        Pick<Whiteboard, "id" | "pageId" | "title" | "previewRevision">
+      >
+    >(`/know/pages/${pageId}/whiteboards`, title ? { title } : {}),
+
+  getWhiteboard: (id: string) =>
+    api.get<ApiResponse<Whiteboard>>(`/know/whiteboards/${id}`),
+
+  /** Stores an image pasted on the board once per Excalidraw file id. */
+  uploadWhiteboardAsset: (
+    id: string,
+    fileId: string,
+    file: Blob,
+    name: string
+  ) => {
+    const form = new FormData()
+    form.append("fileId", fileId)
+    form.append("file", file, name)
+    return api.upload<
+      ApiResponse<{ fileId: string; mimetype: string; size: number }>
+    >(`/know/whiteboards/${id}/assets`, form)
+  },
+
+  getWhiteboardAsset: (id: string, fileId: string) =>
+    requestFile(`/know/whiteboards/${id}/assets/${encodeURIComponent(fileId)}`),
+
+  putWhiteboardPreview: (id: string, lightSvg: string, darkSvg: string) =>
+    api.put<ApiResponse<{ previewRevision: number }>>(
+      `/know/whiteboards/${id}/preview`,
+      { lightSvg, darkSvg }
+    ),
 
   // Title and body are not here: the API rejects them; they travel through the live document.
   updatePage: (
@@ -203,17 +338,19 @@ export const knowApi = {
       iconType?: PageIconType
       icon?: string | null
       emoji?: string | null
+      commentsEnabled?: boolean
     }
-  ) => api.patch<ApiResponse<PageDetail>>(`/know/pages/${id}`, data),
+  ) =>
+    api.patch<ApiResponse<PageDetail> & { versionSaved?: boolean }>(
+      `/know/pages/${id}`,
+      data
+    ),
 
   /** `parentId` null moves to the root; omitted keeps the parent and only reorders. */
   movePage: (id: string, data: { parentId?: string | null; index: number }) =>
     api.patch<{ success: boolean }>(`/know/pages/${id}/move`, data),
 
   deletePage: (id: string) => api.del<ApiResponse<null>>(`/know/pages/${id}`),
-
-  updatePageStatus: (id: string, status: string) =>
-    api.patch<ApiResponse<PageDetail>>(`/know/pages/${id}/status`, { status }),
 
   // Inline images embedded in the page body
   uploadPageImage: (pageId: string, file: File) => {

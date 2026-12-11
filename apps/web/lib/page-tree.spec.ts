@@ -1,5 +1,11 @@
 import type { PageTreeNode } from "@/lib/know-api"
-import { ancestorIds, buildTree, planDrop, planMove } from "./page-tree"
+import {
+  ancestorIds,
+  applyMove,
+  buildTree,
+  planDrop,
+  planMove,
+} from "./page-tree"
 
 const page = (id: string, parentId: string | null = null) =>
   ({ id, parentId, title: id }) as PageTreeNode
@@ -112,5 +118,45 @@ describe("planDrop", () => {
   it("refuses to nest a page under itself or its descendants", () => {
     expect(planDrop(tree, "a", "a1", "inside")).toBeNull()
     expect(planDrop(tree, "a", "a2", "after")).toBeNull()
+  })
+})
+
+describe("applyMove", () => {
+  const shape = (list: PageTreeNode[]) => {
+    const walk = (nodes: ReturnType<typeof buildTree>): unknown[] =>
+      nodes.map((n) => (n.children.length ? [n.id, walk(n.children)] : n.id))
+    return walk(buildTree(list))
+  }
+
+  it("reorders among siblings", () => {
+    expect(shape(applyMove(pages, "a", { parentId: null, index: 2 }))).toEqual([
+      "b",
+      "c",
+      ["a", ["a1", "a2"]],
+    ])
+  })
+
+  it("moves into another parent at an index", () => {
+    expect(shape(applyMove(pages, "b", { parentId: "a", index: 1 }))).toEqual([
+      ["a", ["a1", "b", "a2"]],
+      "c",
+    ])
+  })
+
+  it("moves to the root", () => {
+    expect(shape(applyMove(pages, "a2", { parentId: null, index: 1 }))).toEqual(
+      [["a", ["a1"]], "a2", "b", "c"]
+    )
+  })
+
+  it("renumbers the siblings and leaves the input alone", () => {
+    const out = applyMove(pages, "c", { parentId: null, index: 0 })
+    const roots = buildTree(out).map((n) => [n.id, n.order])
+    expect(roots).toEqual([
+      ["c", 0],
+      ["a", 1],
+      ["b", 2],
+    ])
+    expect(buildTree(pages).map((n) => n.id)).toEqual(["a", "b", "c"])
   })
 })

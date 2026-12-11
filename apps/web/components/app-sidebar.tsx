@@ -11,7 +11,7 @@ import {
 import { SidebarSearch } from "@/components/sidebar-search"
 import { EntityGlyph } from "@/components/shared/entity-glyph"
 import { NavUser } from "@/components/nav-user"
-import { OrgHeader } from "@/components/org-header"
+import { LearnerOrgSwitcher, OrgHeader } from "@/components/org-header"
 import {
   Sidebar,
   SidebarContent,
@@ -91,14 +91,19 @@ export function AppSidebar({
     <Sidebar collapsible="icon" {...props}>
       {/* No divider: the organization and the user are cards, so there is no line to line up with the page header (64 px, 48 px collapsed). */}
       <SidebarHeader>
-        <OrgHeader
-          name={user.organization?.name ?? ""}
-          role={user.role}
-          logoUrl={user.organization?.logoUrl ?? null}
-        />
+        {user.isExternal ? (
+          <LearnerOrgSwitcher name={user.organization.name} />
+        ) : (
+          <OrgHeader
+            name={user.organization?.name ?? ""}
+            role={user.role}
+            logoUrl={user.organization?.logoUrl ?? null}
+          />
+        )}
       </SidebarHeader>
       <SidebarContent>
-        <SidebarSearch />
+        {/* The command menu searches KNOW, closed to external learners. */}
+        <SidebarSearch search={!user.isExternal} />
         <NavMain
           sections={visibleNavGroups(user)}
           pathname={pathname}

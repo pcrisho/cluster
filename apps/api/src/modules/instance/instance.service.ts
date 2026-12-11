@@ -30,6 +30,13 @@ import {
 import { MailService } from "../mail/mail.service";
 import { StorageService } from "../storage/storage.service";
 
+/** Public courses settings (docs/specs/grow/public-courses), audited together. */
+const PUBLIC_COURSE_SWITCHES = [
+  "publicCoursesAllowed",
+  "learnerSignupOpen",
+  "externalCapPerOrg",
+] as const;
+
 /** God mode: settings of the whole installation and its organizations (tenants). Uses the system client throughout: it crosses organizations and the bootstrap has no request. */
 @Injectable()
 export class InstanceService implements OnApplicationBootstrap {
@@ -211,6 +218,22 @@ export class InstanceService implements OnApplicationBootstrap {
         });
       }
       if (
+        dto.knowCommentsAllowed !== undefined &&
+        dto.knowCommentsAllowed !== stored.knowCommentsAllowed
+      ) {
+        await audit(tx, {
+          action: "InstanceSettings.SET_KNOW_COMMENTS",
+          actorId: actor.userId,
+          organizationId: null,
+          entityType: "InstanceSettings",
+          entityId: "1",
+          oldValues: { knowCommentsAllowed: stored.knowCommentsAllowed },
+          newValues: { knowCommentsAllowed: dto.knowCommentsAllowed },
+          ipAddress: actor.ipAddress,
+          userAgent: actor.userAgent,
+        });
+      }
+      if (
         dto.passwordBreachCheck !== undefined &&
         dto.passwordBreachCheck !== stored.passwordBreachCheck
       ) {
@@ -222,6 +245,26 @@ export class InstanceService implements OnApplicationBootstrap {
           entityId: "1",
           oldValues: { passwordBreachCheck: stored.passwordBreachCheck },
           newValues: { passwordBreachCheck: dto.passwordBreachCheck },
+          ipAddress: actor.ipAddress,
+          userAgent: actor.userAgent,
+        });
+      }
+      const publicCourses = diff(
+        stored,
+        Object.fromEntries(
+          PUBLIC_COURSE_SWITCHES.filter((key) => dto[key] !== undefined).map(
+            (key) => [key, dto[key]],
+          ),
+        ),
+      );
+      if (Object.keys(publicCourses.newValues).length > 0) {
+        await audit(tx, {
+          action: "InstanceSettings.SET_PUBLIC_COURSES",
+          actorId: actor.userId,
+          organizationId: null,
+          entityType: "InstanceSettings",
+          entityId: "1",
+          ...publicCourses,
           ipAddress: actor.ipAddress,
           userAgent: actor.userAgent,
         });
@@ -255,7 +298,7 @@ export class InstanceService implements OnApplicationBootstrap {
         isolateRootNodes: true,
         enabledModules: true,
         createdAt: true,
-        _count: { select: { users: true } },
+        _count: { select: { users: { where: { learnerAccountId: null } } } },
       },
     });
     return orgs.map(({ _count, ...org }) => ({

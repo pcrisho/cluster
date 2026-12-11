@@ -82,3 +82,13 @@ export function formatFileSize(bytes: number): string {
 export function getMimeLabel(mimetype: string): string {
   return fileTypeLabel(mimetype) ?? tPlain("fileTypes.file")
 }
+
+/** Where a file lives, with `?file=` so the page (or the space home) opens its viewer. */
+export function fileHref(file: {
+  id: string
+  spaceId: string
+  pageId: string | null
+}): string {
+  const base = `/know/spaces/${file.spaceId}${file.pageId ? `/${file.pageId}` : ""}`
+  return `${base}?file=${file.id}`
+}

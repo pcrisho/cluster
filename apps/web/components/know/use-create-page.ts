@@ -4,12 +4,12 @@ import { useCallback, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 
-import { knowApi } from "@/lib/know-api"
+import { knowApi, type PageKind } from "@/lib/know-api"
 import { useTranslations } from "next-intl"
 
 /**
  * One-click page creation: a draft with an empty title is created and the editor opens,
- * where the title is typed inline.
+ * where the title is typed inline. `kind` WHITEBOARD makes a whiteboard page instead.
  */
 export function useCreatePage(spaceId: string, onCreated?: () => void) {
   const t = useTranslations("know.editor")
@@ -17,12 +17,13 @@ export function useCreatePage(spaceId: string, onCreated?: () => void) {
   const [isCreating, setIsCreating] = useState(false)
 
   const create = useCallback(
-    async (parentId?: string) => {
+    async (parentId?: string, kind: PageKind = "DOCUMENT") => {
       setIsCreating(true)
       try {
         const result = await knowApi.createPage(spaceId, {
           title: "",
           status: "DRAFT",
+          kind,
           ...(parentId ? { parentId } : {}),
         })
         onCreated?.()

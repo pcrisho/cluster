@@ -8,12 +8,17 @@ const css = readFileSync(join(root, "app/globals.css"), "utf8")
 
 const NOT_GLASS: Record<string, string> = {
   "accordion-content": "inline content",
+  "bubble-content": "inline content",
   "card-content": "inline content",
   "collapsible-content": "inline content",
   "empty-content": "inline content",
   "field-content": "inline content",
   "field-separator-content": "inline content",
   "item-content": "inline content",
+  "marker-content": "inline content",
+  "message-content": "inline content",
+  "message-scroller-content": "inline content",
+  "message-scroller-viewport": "inline content",
   "pagination-content": "inline content",
   "scroll-area-viewport": "inline content",
   "sidebar-content": "inline content",
@@ -24,9 +29,10 @@ const NOT_GLASS: Record<string, string> = {
   "navigation-menu-viewport": "not used in the app: classify it when it is",
 }
 
-const block = /\/\* glass-surfaces:start \*\/([\s\S]*?)\/\* glass-surfaces:end \*\//.exec(
-  css
-)
+const block =
+  /\/\* glass-surfaces:start \*\/([\s\S]*?)\/\* glass-surfaces:end \*\//.exec(
+    css
+  )
 const glass = [...(block?.[1] ?? "").matchAll(/data-slot="([a-z-]+)"/g)].map(
   (match) => match[1]
 )

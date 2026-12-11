@@ -64,6 +64,10 @@ interface AuthContextValue {
     challengeId: string,
     code: string
   ) => Promise<{ recoveryCodes: string[]; finish: () => void }>
+  /** An external learner takes a public course: their member row there and a session on it (as a sign-in). */
+  joinCourse: (courseId: string) => Promise<void>
+  /** An external learner acts in another of their organizations: the API ends this session and starts one there. */
+  switchOrganization: (organizationId: string) => Promise<void>
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
 }
@@ -208,6 +212,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [sessionOrChallenge]
   )
 
+  const joinCourse = useCallback(
+    async (courseId: string) => {
+      startSession(await api.post<Session>("/auth/learner/join", { courseId }))
+    },
+    [startSession]
+  )
+
+  const switchOrganization = useCallback(
+    async (organizationId: string) => {
+      startSession(
+        await api.post<Session>("/auth/learner/switch", { organizationId })
+      )
+    },
+    [startSession]
+  )
+
   const logout = useCallback(async () => {
     try {
       await api.post("/auth/logout", {})
@@ -231,6 +251,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setInitialPassword,
         verifyMfa,
         confirmEnrollment,
+        joinCourse,
+        switchOrganization,
         logout,
         refreshUser: fetchUser,
       }}

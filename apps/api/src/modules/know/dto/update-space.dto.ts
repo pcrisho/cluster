@@ -33,4 +33,8 @@ export class UpdateSpaceDto {
   @IsBoolean()
   @IsOptional()
   restricted?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  commentsEnabled?: boolean;
 }

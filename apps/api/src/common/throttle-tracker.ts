@@ -50,6 +50,20 @@ export function throttleTracker(
   return `ip:${req.ip}`;
 }
 
+const isSignupRoute = (path: string) =>
+  /\/public\/courses\/[^/]+\/signup$/.test(path);
+
+/**
+ * Public course sign-up counts its `auth` throttler per email, from any address (docs/specs/grow/public-courses
+ * E7): many addresses cannot flood one mailbox. Null on other routes or without an email.
+ */
+export function signupEmailTracker(req: ThrottledRequest): string | null {
+  const body = (req.body ?? {}) as { email?: unknown };
+  if (!isSignupRoute(req.path ?? "") || typeof body.email !== "string")
+    return null;
+  return `signup:${hash(body.email.trim().toLowerCase())}`;
+}
+
 /** The global ThrottlerGuard with the tracker above. Runs after JwtAuthGuard, so `req.user` is set. */
 @Injectable()
 export class AppThrottlerGuard extends ThrottlerGuard {
@@ -81,6 +95,10 @@ export class AppThrottlerGuard extends ThrottlerGuard {
         getTracker: () => `ip:${req.ip}`,
       });
     }
+    const signup =
+      props.throttler.name === "auth" ? signupEmailTracker(req) : null;
+    if (signup)
+      return super.handleRequest({ ...props, getTracker: () => signup });
     return super.handleRequest(props);
   }
 

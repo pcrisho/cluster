@@ -14,13 +14,15 @@ import { PrincipalService } from "./principal.service"
 import { OrgNodeService } from "./org-node.service"
 import { PositionService } from "./position.service"
 import { PartitionService } from "./partition.service"
+import { ExternalsController } from "./externals.controller"
+import { ExternalsService } from "./externals.service"
 import { PrismaModule } from "../../prisma/prisma.module"
 import { AuthModule } from "../auth/auth.module"
 import { CollabModule } from "../collab/collab.module"
 
 @Module({
   imports: [PrismaModule, AuthModule, CollabModule],
-  controllers: [OrgStructureController, OrganizationController, ImportController, ProfileController],
+  controllers: [OrgStructureController, OrganizationController, ImportController, ProfileController, ExternalsController],
   providers: [
     OrganizationService,
     MemberAccessService,
@@ -33,6 +35,7 @@ import { CollabModule } from "../collab/collab.module"
     OrgNodeService,
     PositionService,
     PartitionService,
+    ExternalsService,
   ],
   exports: [
     OrganizationService,

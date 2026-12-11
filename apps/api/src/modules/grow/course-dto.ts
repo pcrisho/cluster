@@ -16,6 +16,7 @@ export function courseSettings(course: Course) {
     emoji: course.emoji,
     status: course.status,
     restricted: course.restricted,
+    public: course.public,
     sequential: course.sequential,
     issuesCertificate: course.issuesCertificate,
     publishedAt: course.publishedAt,

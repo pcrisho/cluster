@@ -167,11 +167,11 @@ describe("KNOW space files e2e", () => {
       expect(doc.name).toBe("Space doc.pdf");
       const [key] = await versionKeys(doc.id);
       expect(key).toBe(
-        `organizations/${manager.orgId}/spaces/${spaceId}/documents/${doc.id}/v1.pdf`,
+        `organizations/${manager.orgId}/documents/${doc.id}/v1.pdf`,
       );
 
       const list = await http
-        .get(api(`/spaces/${spaceId}/documents`))
+        .get(api(`/spaces/${spaceId}/files`))
         .set(reader.auth)
         .expect(200);
       expect(list.body.data).toHaveLength(1);
@@ -203,7 +203,7 @@ describe("KNOW space files e2e", () => {
         .expect(201);
       expect(v2.body.data.version).toBe(2);
       expect(await versionKeys(doc.id)).toContain(
-        `organizations/${manager.orgId}/spaces/${spaceId}/documents/${doc.id}/v2.pdf`,
+        `organizations/${manager.orgId}/documents/${doc.id}/v2.pdf`,
       );
       await http
         .post(
@@ -218,7 +218,7 @@ describe("KNOW space files e2e", () => {
         .set(manager.auth)
         .expect(204);
       expect(await prisma.document.count({ where: { id: doc.id } })).toBe(0);
-      for (const k of keys) expect(await fileStatus(k)).toBe(404);
+      for (const k of keys) expect(await storage.listObjects(k)).toEqual([]);
     });
 
     it("a reader of the space cannot upload, add a version, restore or delete", async () => {
@@ -265,10 +265,12 @@ describe("KNOW space files e2e", () => {
       expect(res.body.data.pageId).toBe(page.body.data.id);
       expect(res.body.data.spaceId).toBeNull();
       const spaceDocs = await http
-        .get(api(`/spaces/${spaceId}/documents`))
+        .get(api(`/spaces/${spaceId}/files`))
         .set(manager.auth)
         .expect(200);
-      expect(spaceDocs.body.data).toEqual([]);
+      expect(
+        spaceDocs.body.data.filter((d: { pageId: string | null }) => !d.pageId),
+      ).toEqual([]);
     });
 
     it("the database refuses a document with no owner or with two", async () => {
@@ -317,7 +319,7 @@ describe("KNOW space files e2e", () => {
           .query({ key: imageKey })
           .set(who().auth),
       () => uploadDocument(who(), space()),
-      () => http.get(api(`/spaces/${space()}/documents`)).set(who().auth),
+      () => http.get(api(`/spaces/${space()}/files`)).set(who().auth),
       () =>
         http.get(api(`/documents/${document().id}/versions`)).set(who().auth),
       () =>
@@ -383,13 +385,16 @@ describe("KNOW space files e2e", () => {
       const doc = (await uploadDocument(manager, spaceId).expect(201)).body
         .data;
       const prefix = `organizations/${manager.orgId}/spaces/${spaceId}/`;
-      expect((await storage.listObjects(prefix)).length).toBe(2);
+      const docFolder = `organizations/${manager.orgId}/documents/${doc.id}/`;
+      expect((await storage.listObjects(prefix)).length).toBe(1);
+      expect((await storage.listObjects(docFolder)).length).toBe(1);
 
       await http
         .delete(api(`/spaces/${spaceId}`))
         .set(manager.auth)
         .expect(200);
       expect(await storage.listObjects(prefix)).toEqual([]);
+      expect(await storage.listObjects(docFolder)).toEqual([]);
       expect(await prisma.document.count({ where: { id: doc.id } })).toBe(0);
       expect(await fileStatus(keptImage)).toBe(200);
     });

@@ -91,6 +91,12 @@ export function checkStartupConfig(
     );
   }
 
+  if (!env.TURNSTILE_SECRET_KEY) {
+    warnings.push(
+      "TURNSTILE_SECRET_KEY is empty: learner sign-up on public courses has no captcha",
+    );
+  }
+
   return { errors, warnings };
 }
 

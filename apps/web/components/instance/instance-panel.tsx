@@ -37,6 +37,7 @@ import {
 import { PageLoading } from "@/components/layout/page"
 import { AppearancePanel } from "@/components/settings/appearance-panel"
 import { SystemStatusCard } from "@/components/instance/system-status-card"
+import { PublicCoursesCard } from "@/components/instance/public-courses-card"
 import { ModuleSwitches } from "@/components/settings/module-switches"
 import {
   adminApi,
@@ -179,6 +180,12 @@ export function InstancePanel() {
         </CardContent>
       </Card>
 
+      <PublicCoursesCard
+        settings={settings}
+        savingKey={savingKey}
+        onSave={patchSettings}
+      />
+
       <Card>
         <CardHeader>
           <CardTitle>{tl("title")}</CardTitle>
@@ -227,6 +234,24 @@ export function InstancePanel() {
             disabled={savingKey === "orgThemingAllowed"}
             onChange={(orgThemingAllowed) =>
               patchSettings({ orgThemingAllowed }, "orgThemingAllowed")
+            }
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("knowComments.title")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SettingSwitch
+            id="know-comments-allowed"
+            label={t("knowComments.label")}
+            description={t("knowComments.hint")}
+            checked={settings.knowCommentsAllowed}
+            disabled={savingKey === "knowCommentsAllowed"}
+            onChange={(knowCommentsAllowed) =>
+              patchSettings({ knowCommentsAllowed }, "knowCommentsAllowed")
             }
           />
         </CardContent>

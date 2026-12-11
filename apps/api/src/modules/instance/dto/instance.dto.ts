@@ -10,6 +10,9 @@ import {
   IsString,
   MaxLength,
   IsIn,
+  IsInt,
+  Max,
+  Min,
   ValidateIf,
   ValidateNested,
 } from "class-validator";
@@ -61,6 +64,28 @@ export class UpdateInstanceSettingsDto {
   @IsOptional()
   @IsBoolean()
   nodeIsolationAllowed?: boolean;
+
+  /** Master switch of KNOW page comments; off disables comments across all organizations. */
+  @IsOptional()
+  @IsBoolean()
+  knowCommentsAllowed?: boolean;
+
+  /** Master switch of public courses (docs/specs/grow/public-courses). */
+  @IsOptional()
+  @IsBoolean()
+  publicCoursesAllowed?: boolean;
+
+  /** External learners may sign up. */
+  @IsOptional()
+  @IsBoolean()
+  learnerSignupOpen?: boolean;
+
+  /** Most external members one organization may have. */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  externalCapPerOrg?: number;
 
   @IsOptional()
   @ValidateNested()

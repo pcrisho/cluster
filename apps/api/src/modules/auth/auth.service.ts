@@ -14,10 +14,12 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { SystemPrismaService } from "../../prisma/system-prisma.service";
 import {
   effectiveModules,
+  principalScope,
   loadInstanceSettings,
 } from "../../common/instance-settings";
 import { canCustomize, seedsOf } from "../../common/theme";
 import { slugify } from "../../common/slugify";
+import { contactEmail } from "../../common/contact-email";
 import { effectiveLocale } from "../../common/locale";
 import { bestEffort } from "../../common/best-effort";
 import { withOrg } from "../../common/request-context";
@@ -28,10 +30,12 @@ import { isOwnUploadKey } from "../storage/file-url";
 import { InvitationService } from "./invitation.service";
 import { AuthEventsService, type AuthEventType } from "./auth-events.service";
 import {
+  EXTERNAL_PASSWORD,
   hashPassword,
   UNUSABLE_PASSWORD,
   verifyPassword,
 } from "./password-hash";
+import { pickMember } from "./learner-member";
 import { checkPassword, type PasswordContext } from "./password-policy";
 import { isBreached } from "./breach-check";
 import {
@@ -124,14 +128,26 @@ export class AuthService {
     const block = await this.throttle.blocked(dto.email, client.ipAddress);
     if (block) throw signInBlocked(block);
 
-    const user = await this.system.user.findUnique({
-      where: { email: normalizeEmail(dto.email) },
-      include: { organization: { select: { isActive: true } } },
-    });
+    const email = normalizeEmail(dto.email);
+    // Both lookups at once, then one bcrypt: the time does not tell which kind of account (if any) exists.
+    const [found, account] = await Promise.all([
+      this.system.user.findUnique({
+        where: { email },
+        include: { organization: { select: { isActive: true } } },
+      }),
+      this.system.learnerAccount.findUnique({
+        where: { email },
+        select: { id: true, passwordHash: true, blockedAt: true },
+      }),
+    ]);
+    // An external member row's internal address is never a way in (docs/specs/grow/public-courses E3).
+    const user = found?.learnerAccountId ? null : found;
     const valid = await verifyPassword(
       dto.password,
-      user?.passwordHash ?? null,
+      user ? user.passwordHash : (account?.passwordHash ?? null),
     );
+    if (!user && account && valid)
+      return this.learnerLogin(account, dto, client);
     // An initial password (a time was set for it) stops working when that time runs out (access-without-mail).
     const expired =
       !!user &&
@@ -152,7 +168,11 @@ export class AuthService {
         dto.password,
       );
       await failed(
-        !user ? "NO_ACCOUNT" : expired ? "INITIAL_EXPIRED" : "WRONG_PASSWORD",
+        !user && !account
+          ? "NO_ACCOUNT"
+          : expired
+            ? "INITIAL_EXPIRED"
+            : "WRONG_PASSWORD",
       );
       if (locked)
         await this.events.record("LOGIN_LOCKED", {
@@ -183,6 +203,68 @@ export class AuthService {
     return this.signIn(user.id, client, "LOGIN_OK");
   }
 
+  /** The password of a learner account was right: a session on one of its member rows (design.md, Sign-in). */
+  private async learnerLogin(
+    account: { id: string; blockedAt: Date | null },
+    dto: LoginDto,
+    client: ClientMeta,
+  ) {
+    const failed = (reason: string) =>
+      this.events.record("LOGIN_FAILED", {
+        ...client,
+        email: dto.email,
+        detail: { reason },
+      });
+    // Blocked by the superadmin: answered like a deactivated person.
+    if (account.blockedAt) {
+      await failed("ACCOUNT_INACTIVE");
+      throw new ForbiddenException({
+        code: "ACCOUNT_INACTIVE",
+        message: "Account is deactivated",
+      });
+    }
+    const member = await this.learnerMember(account.id, dto.organizationId);
+    if (!member) {
+      await failed("NO_ORGANIZATION");
+      throw new ForbiddenException({
+        code: "LEARNER_NO_ORGANIZATION",
+        message: "This account belongs to no active organization",
+      });
+    }
+    return this.signIn(member.id, client, "LOGIN_OK");
+  }
+
+  /** The member row a learner account acts as (learner-member.ts); null when it has no active one. */
+  async learnerMember(accountId: string, organizationId?: string) {
+    const rows = await this.system.user.findMany({
+      where: {
+        learnerAccountId: accountId,
+        isActive: true,
+        organization: { isActive: true },
+      },
+      select: {
+        id: true,
+        email: true,
+        externalEmail: true,
+        firstName: true,
+        organizationId: true,
+        createdAt: true,
+        authSessions: {
+          orderBy: { lastUsedAt: "desc" },
+          take: 1,
+          select: { lastUsedAt: true },
+        },
+      },
+    });
+    return pickMember(
+      rows.map(({ authSessions, ...row }) => ({
+        ...row,
+        lastUsedAt: authSessions[0]?.lastUsedAt ?? null,
+      })),
+      organizationId,
+    );
+  }
+
   /**
    * After a correct password: a session, or first the 2FA step (R-17, R-19) with no cookie and no access.
    * The account's failure counter clears only once a session is given, so 2FA failures keep counting.
@@ -196,6 +278,7 @@ export class AuthService {
       where: { id: userId },
       select: {
         email: true,
+        externalEmail: true,
         role: true,
         isSuperAdmin: true,
         tempPasswordExpiresAt: true,
@@ -221,7 +304,8 @@ export class AuthService {
       const challengeId = await this.challenges.create(userId, purpose, client);
       return { mfa: purpose, challengeId };
     }
-    await this.throttle.succeeded(user.email);
+    // The address the person typed: a learner's member row only carries an internal one.
+    await this.throttle.succeeded(contactEmail(user));
     return withOrg(user.organizationId, () =>
       this.startSession(userId, client, event),
     );
@@ -290,6 +374,7 @@ export class AuthService {
     tx: Prisma.TransactionClient = this.prisma,
   ) {
     const email = normalizeEmail(input.email);
+    await this.assertNotLearnerEmail(email);
     // No password: the invitation is pending, and it costs no bcrypt until someone sets one.
     const passwordHash = input.password
       ? await hashPassword(input.password)
@@ -328,6 +413,95 @@ export class AuthService {
   }
 
   /**
+   * An email is an employee's or a learner account's, never both (docs/specs/grow/public-courses E4): the same
+   * answer as for a taken employee address. System client: the app role cannot read learner accounts.
+   */
+  async assertNotLearnerEmail(email: string): Promise<void> {
+    const account = await this.system.learnerAccount.findUnique({
+      where: { email: normalizeEmail(email) },
+      select: { id: true },
+    });
+    if (account)
+      throw new ConflictException({
+        code: "EMAIL_TAKEN",
+        message: "Email already registered",
+      });
+  }
+
+  /**
+   * A new learner account and its first member row, in the course's organization (public course sign-up);
+   * null when the address is already taken (a race with another sign-up). The caller checked E4.
+   */
+  async createLearner(input: {
+    organizationId: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    locale?: string | null;
+  }) {
+    try {
+      return await this.system.$transaction(async (tx) => {
+        const account = await tx.learnerAccount.create({
+          data: {
+            email: normalizeEmail(input.email),
+            firstName: input.firstName.trim(),
+            lastName: input.lastName.trim(),
+            locale: input.locale ?? null,
+          },
+        });
+        const member = await this.createLearnerMember(
+          account,
+          input.organizationId,
+          tx,
+        );
+        return { account, member };
+      });
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === "P2002"
+      )
+        return null;
+      throw e;
+    }
+  }
+
+  /**
+   * A learner account's member row in one organization (design.md): an internal `.invalid` address, a password
+   * marker that verifies nothing (the password is the account's), COLLABORATOR, the account's names copied.
+   */
+  async createLearnerMember(
+    account: {
+      id: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+      locale: string | null;
+      passwordSetAt: Date | null;
+    },
+    organizationId: string,
+    tx: Prisma.TransactionClient = this.system,
+  ) {
+    const id = randomUUID();
+    return tx.user.create({
+      data: {
+        id,
+        email: `ext-${id}@external.invalid`,
+        passwordHash: EXTERNAL_PASSWORD,
+        passwordSetAt: account.passwordSetAt,
+        firstName: account.firstName,
+        lastName: account.lastName,
+        locale: account.locale,
+        role: UserRole.COLLABORATOR,
+        organizationId,
+        learnerAccountId: account.id,
+        externalEmail: account.email,
+      },
+      select: { id: true, organizationId: true },
+    });
+  }
+
+  /**
    * The bulk form of `createAccount` (docs/specs/org/bulk-import): pending COLLABORATOR accounts with ids given by
    * the caller, in one statement. A duplicate e-mail surfaces as the unique-index error (P2002) for the caller to map.
    */
@@ -359,11 +533,18 @@ export class AuthService {
   /** Which of `emails` belong to another organization. Only addresses come back, never whose they are (system client: RLS hides them). */
   async emailsElsewhere(orgId: string, emails: string[]): Promise<Set<string>> {
     if (emails.length === 0) return new Set();
-    const users = await this.system.user.findMany({
-      where: { email: { in: emails }, organizationId: { not: orgId } },
-      select: { email: true },
-    });
-    return new Set(users.map((u) => u.email));
+    const [users, accounts] = await Promise.all([
+      this.system.user.findMany({
+        where: { email: { in: emails }, organizationId: { not: orgId } },
+        select: { email: true },
+      }),
+      // A learner account's address cannot become an employee's (E4).
+      this.system.learnerAccount.findMany({
+        where: { email: { in: emails } },
+        select: { email: true },
+      }),
+    ]);
+    return new Set([...users, ...accounts].map((u) => u.email));
   }
 
   /** Accepts an invitation or a password reset link and signs the user in. */
@@ -378,36 +559,70 @@ export class AuthService {
     if (!peeked) throw linkInvalid();
     const user = await this.system.user.findUnique({
       where: { id: peeked },
-      include: { organization: { select: { isActive: true, name: true } } },
+      include: {
+        organization: { select: { isActive: true, name: true } },
+        learnerAccount: { select: { id: true, blockedAt: true } },
+      },
     });
-    if (user) await this.assertNewPassword(dto.password, policyContext(user));
+    if (user)
+      await this.assertNewPassword(
+        dto.password,
+        policyContext({ ...user, email: contactEmail(user) }),
+      );
 
     const link = await this.invitations.consumeToken(dto.token);
     if (!link) throw linkInvalid();
     const { userId } = link;
 
-    if (!user || !user.isActive || !user.organization.isActive) {
+    if (
+      !user ||
+      !user.isActive ||
+      !user.organization.isActive ||
+      user.learnerAccount?.blockedAt
+    ) {
       throw new ForbiddenException({
         code: "ACCOUNT_INACTIVE",
         message: "Account is not active",
       });
     }
 
-    // A reset must kick out any session opened with the old password; revoke first so a
-    // failure never leaves the new password in place with the old sessions alive.
-    await this.sessions.revokeAll(userId, "PASSWORD_RESET");
     const passwordHash = await hashPassword(dto.password);
-    await withOrg(user.organizationId, async () => {
-      await this.prisma.user.update({
-        where: { id: userId },
-        // A RESET link may be used while an initial password is still live: it ends here.
-        data: {
-          passwordHash,
-          passwordSetAt: new Date(),
-          tempPasswordExpiresAt: null,
-        },
+    const account = user.learnerAccount;
+    if (account) {
+      // A learner's password is the account's (design.md): every member row's sessions end, and every row is set.
+      const members = await this.system.user.findMany({
+        where: { learnerAccountId: account.id },
+        select: { id: true },
       });
-    });
+      for (const m of members)
+        await this.sessions.revokeAll(m.id, "PASSWORD_RESET");
+      const now = new Date();
+      await this.system.$transaction([
+        this.system.learnerAccount.update({
+          where: { id: account.id },
+          data: { passwordHash, passwordSetAt: now },
+        }),
+        this.system.user.updateMany({
+          where: { learnerAccountId: account.id },
+          data: { passwordSetAt: now },
+        }),
+      ]);
+    } else {
+      // A reset must kick out any session opened with the old password; revoke first so a
+      // failure never leaves the new password in place with the old sessions alive.
+      await this.sessions.revokeAll(userId, "PASSWORD_RESET");
+      await withOrg(user.organizationId, async () => {
+        await this.prisma.user.update({
+          where: { id: userId },
+          // A RESET link may be used while an initial password is still live: it ends here.
+          data: {
+            passwordHash,
+            passwordSetAt: new Date(),
+            tempPasswordExpiresAt: null,
+          },
+        });
+      });
+    }
     if (link.purpose === "RESET")
       await this.securityMail.notify(userId, "passwordReset", client);
     // A reset link proves the mailbox only: someone with 2FA still gives a code.
@@ -466,23 +681,47 @@ export class AuthService {
 
   /** Always resolves, so the endpoint does not reveal which emails exist. */
   async forgotPassword(email: string) {
-    const user = await this.system.user.findUnique({
-      where: { email: normalizeEmail(email) },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        isActive: true,
-        organizationId: true,
-      },
-    });
-    if (!user?.isActive) return;
-    // Not awaited: the answer must not wait for SMTP, or its timing would tell the account exists.
-    void withOrg(user.organizationId, () =>
-      bestEffort(`password reset email to user ${user.id}`, () =>
-        this.invitations.sendPasswordReset(user),
-      ),
-    );
+    const address = normalizeEmail(email);
+    // Both lookups at once: an employee, a learner account or nobody take the same time.
+    const [user, account] = await Promise.all([
+      this.system.user.findUnique({
+        where: { email: address },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          isActive: true,
+          organizationId: true,
+          learnerAccountId: true,
+        },
+      }),
+      this.system.learnerAccount.findUnique({
+        where: { email: address },
+        select: { id: true, blockedAt: true },
+      }),
+    ]);
+    if (user) {
+      // An external member row's internal address is never a way in (docs/specs/grow/public-courses E3).
+      if (!user.isActive || user.learnerAccountId) return;
+      // Not awaited: the answer must not wait for SMTP, or its timing would tell the account exists.
+      void withOrg(user.organizationId, () =>
+        bestEffort(`password reset email to user ${user.id}`, () =>
+          this.invitations.sendPasswordReset(user),
+        ),
+      );
+    } else if (account && !account.blockedAt) {
+      // A learner account: the link goes on its latest used member row; set-password writes the account.
+      void bestEffort(
+        `password reset email to learner ${account.id}`,
+        async () => {
+          const member = await this.learnerMember(account.id);
+          if (member)
+            await withOrg(member.organizationId, () =>
+              this.invitations.sendPasswordReset(member),
+            );
+        },
+      );
+    }
   }
 
   async changePassword(
@@ -537,9 +776,15 @@ export class AuthService {
         isActive: true,
         organizationId: true,
         organization: { select: { isActive: true } },
+        learnerAccount: { select: { blockedAt: true } },
       },
     });
-    if (!user || !user.isActive || !user.organization.isActive)
+    if (
+      !user ||
+      !user.isActive ||
+      !user.organization.isActive ||
+      user.learnerAccount?.blockedAt
+    )
       throw sessionEnded();
     return withOrg(user.organizationId, () =>
       this.sessionTokens(result.session, result.refreshToken),
@@ -635,9 +880,12 @@ export class AuthService {
               requireAdminMfa: true,
               memberProfileEditing: true,
               isolateRootNodes: true,
+              knowCommentsEnabled: true,
             },
           },
           capabilities: { select: { capability: true } },
+          learnerAccountId: true,
+          externalEmail: true,
           _count: { select: { managedOrgNodes: true } },
         },
       }),
@@ -658,28 +906,40 @@ export class AuthService {
       themingEnabled,
       requireAdminMfa,
       isolateRootNodes,
+      knowCommentsEnabled,
       ...organization
     } = user.organization;
     const themingAllowed = canCustomize(settings, { themingEnabled });
     const seeds = seedsOf({ brandPrimary, brandSecondary, fontKey, radiusKey });
-    const { _count, ...rest } = user;
+    const { _count, learnerAccountId, externalEmail, ...rest } = user;
+    const isExternal = learnerAccountId !== null;
+    const scope = principalScope(
+      isExternal,
+      effectiveModules(settings.availableModules, enabledModules),
+      user.capabilities.map((c) => c.capability),
+    );
     return {
       ...rest,
+      email: contactEmail({ email: rest.email, externalEmail }),
+      isExternal,
       organization: {
         ...organization,
         themingAllowed,
         // Effective: the instance switch and the organization's own (docs/specs/org/node-partitions).
         isolated: settings.nodeIsolationAllowed && isolateRootNodes,
+        // Effective: the instance switch and the organization's own (docs/specs/know/page-comments).
+        knowCommentsEnabled:
+          settings.knowCommentsAllowed && knowCommentsEnabled,
         // Stored seeds stay in the row while a switch is off; they just stop applying.
         theme:
           themingAllowed && Object.values(seeds).some((v) => v !== null)
             ? seeds
             : null,
       },
-      capabilities: user.capabilities.map((c) => c.capability),
+      capabilities: scope.capabilities,
       // Area managers see the reports of their areas.
       managesArea: _count.managedOrgNodes > 0,
-      modules: effectiveModules(settings.availableModules, enabledModules),
+      modules: scope.modules,
       mfaEnabled,
       recoveryCodesLeft,
       mfaRequired: mfaRequired({

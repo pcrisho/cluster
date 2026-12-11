@@ -48,6 +48,9 @@ export function OrganizationPanel() {
   const [modules, setModules] = useState<ModuleKey[]>([])
   const [requireAdminMfa, setRequireAdminMfa] = useState(false)
   const [memberProfileEditing, setMemberProfileEditing] = useState(true)
+  const [knowCommentsEnabled, setKnowCommentsEnabled] = useState(true)
+  const [publicCoursesEnabled, setPublicCoursesEnabled] = useState(false)
+  const [externalSignupPaused, setExternalSignupPaused] = useState(false)
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
@@ -60,6 +63,9 @@ export function OrganizationPanel() {
       setModules(data.enabledModules)
       setRequireAdminMfa(data.requireAdminMfa)
       setMemberProfileEditing(data.memberProfileEditing)
+      setKnowCommentsEnabled(data.knowCommentsEnabled)
+      setPublicCoursesEnabled(data.publicCoursesEnabled)
+      setExternalSignupPaused(data.externalSignupPaused)
     } catch (err) {
       toast.error(getErrorMessage(err))
     }
@@ -82,6 +88,9 @@ export function OrganizationPanel() {
     locale !== org.locale ||
     requireAdminMfa !== org.requireAdminMfa ||
     memberProfileEditing !== org.memberProfileEditing ||
+    knowCommentsEnabled !== org.knowCommentsEnabled ||
+    publicCoursesEnabled !== org.publicCoursesEnabled ||
+    externalSignupPaused !== org.externalSignupPaused ||
     modules.length !== org.enabledModules.length ||
     modules.some((m) => !org.enabledModules.includes(m))
 
@@ -93,6 +102,9 @@ export function OrganizationPanel() {
     setModules(org.enabledModules)
     setRequireAdminMfa(org.requireAdminMfa)
     setMemberProfileEditing(org.memberProfileEditing)
+    setKnowCommentsEnabled(org.knowCommentsEnabled)
+    setPublicCoursesEnabled(org.publicCoursesEnabled)
+    setExternalSignupPaused(org.externalSignupPaused)
   }
 
   async function save() {
@@ -105,6 +117,11 @@ export function OrganizationPanel() {
         enabledModules: modules,
         requireAdminMfa,
         memberProfileEditing,
+        ...(org?.knowCommentsAllowed ? { knowCommentsEnabled } : {}),
+        // Turning it on is refused while the instance does not allow it.
+        ...(org?.publicCoursesAllowed
+          ? { publicCoursesEnabled, externalSignupPaused }
+          : {}),
       })
       setOrg(updated)
       setLocale(updated.locale)
@@ -112,6 +129,8 @@ export function OrganizationPanel() {
       setTimezone(updated.timezone)
       setRequireAdminMfa(updated.requireAdminMfa)
       setMemberProfileEditing(updated.memberProfileEditing)
+      setPublicCoursesEnabled(updated.publicCoursesEnabled)
+      setExternalSignupPaused(updated.externalSignupPaused)
       // Sidebar and route guards read modules, and dates the zone, from the session user.
       await refreshUser()
       toast.success(t("updated"))
@@ -222,6 +241,56 @@ export function OrganizationPanel() {
           )}
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("knowComments.title")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SettingSwitch
+            id="org-know-comments"
+            label={t("knowComments.label")}
+            description={
+              org.knowCommentsAllowed
+                ? t("knowComments.hint")
+                : t("knowComments.blockedInstance")
+            }
+            checked={org.knowCommentsAllowed && knowCommentsEnabled}
+            disabled={saving || !org.knowCommentsAllowed}
+            onChange={setKnowCommentsEnabled}
+          />
+        </CardContent>
+      </Card>
+
+      {org.publicCoursesAllowed && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("publicCourses.title")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <SettingSwitch
+                id="org-public-courses"
+                label={t("publicCourses.label")}
+                description={t("publicCourses.hint")}
+                checked={publicCoursesEnabled}
+                disabled={saving}
+                onChange={setPublicCoursesEnabled}
+              />
+              {publicCoursesEnabled && (
+                <SettingSwitch
+                  id="org-external-signup-paused"
+                  label={t("publicCourses.pauseLabel")}
+                  description={t("publicCourses.pauseHint")}
+                  checked={externalSignupPaused}
+                  disabled={saving}
+                  onChange={setExternalSignupPaused}
+                />
+              )}
+            </FieldGroup>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

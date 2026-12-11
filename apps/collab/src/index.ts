@@ -7,4 +7,5 @@ export {
   replaceFields,
   ydocToFields,
 } from "./convert"
+export { codecFor } from "./codecs"
 export type { CollabConfig } from "./config"

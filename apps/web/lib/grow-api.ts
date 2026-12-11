@@ -1,4 +1,4 @@
-import { api, getFreshAccessToken, type AuthUser } from "./api"
+import { api, ApiError, getFreshAccessToken, type AuthUser } from "./api"
 import type { LearnerState } from "./learner-status"
 import type { Principal, PrincipalType } from "./org-api"
 
@@ -17,6 +17,8 @@ export interface CourseSettings {
   emoji: string | null
   status: CourseStatus
   restricted: boolean
+  /** Anyone with the link `/c/<id>` sees it while public courses are on (never when restricted). */
+  public: boolean
   sequential: boolean
   issuesCertificate: boolean
   publishedAt: string | null
@@ -48,8 +50,8 @@ export type LessonContent =
   /** `embedUrl` comes from the API (null if the link stopped being allowed). */
   | { kind: "link"; url: string; embedUrl?: string | null }
   | { kind: "files"; files: LessonFile[] }
-  /** An uploaded MP4/WebM, played from `/files` with byte ranges. */
-  | { kind: "video"; video: LessonFile }
+  /** An uploaded MP4/WebM, played from `/files` with byte ranges, with optional text under it. */
+  | { kind: "video"; video: LessonFile; doc?: unknown }
 
 export interface LessonFile {
   key: string
@@ -124,6 +126,7 @@ export type UpdateCoursePayload = Partial<
     | "iconType"
     | "emoji"
     | "restricted"
+    | "public"
     | "sequential"
     | "issuesCertificate"
   >
@@ -286,6 +289,8 @@ export interface CourseOverview extends CourseSettings {
   nextStepId: string | null
   /** The certificate of a completed course that issues them. */
   certificate: Certificate | null
+  /** Courses to complete before starting this one (prerequisites and earlier courses of sequential paths). */
+  lockedBy: { id: string; title: string }[]
   sections: { id: string; title: string; steps: OutlineStep[] }[]
 }
 
@@ -328,7 +333,10 @@ export interface Certificate {
 export type VerifiedCertificate = Pick<
   Certificate,
   "code" | "recipientName" | "courseTitle" | "organizationName" | "issuedOn"
->
+> & {
+  /** The organization's public logo while it shows public courses; else null. */
+  organizationLogoUrl: string | null
+}
 
 export type ReportState =
   | "NOT_STARTED"
@@ -338,13 +346,19 @@ export type ReportState =
 
 export type ReportSort = "status" | "due"
 
+export type ReportAudience = "all" | "employees" | "externals"
+
 export interface ReportFilters {
+  /** Only the courses of this learning path. */
+  pathId?: string
   /** Each filter takes several values: OR within a filter, AND between filters. */
   courseId?: string[]
   orgNodeId?: string[]
   positionId?: string[]
   status?: ReportState[]
   scope?: "assigned" | "all"
+  /** Employees or external learners only; externals need `scope: "all"` to show. */
+  audience?: ReportAudience
   sort?: ReportSort
   order?: "asc" | "desc"
   q?: string
@@ -356,6 +370,8 @@ export interface ReportRow {
   userId: string
   name: string
   email: string
+  /** An external learner (public courses). */
+  external: boolean
   area: { id: string; name: string } | null
   position: { id: string; name: string } | null
   courseId: string
@@ -378,9 +394,12 @@ export interface ComplianceReport {
   pageSize: number
   summary: Record<ReportState, number>
   filters: {
+    paths: { id: string; name: string; archived: boolean }[]
     courses: { id: string; name: string; archived: boolean }[]
     areas: { id: string; name: string; main: boolean }[]
     positions: { id: string; name: string }[]
+    /** Empty when the viewer cannot see externals (area managers). */
+    audiences: ReportAudience[]
   }
 }
 
@@ -415,6 +434,68 @@ export interface ComplianceDashboard {
   filters: ComplianceReport["filters"]
 }
 
+/** One person in one learning path they must follow; `GET /grow/reports/compliance/paths`. */
+export interface PathReportRow {
+  userId: string
+  name: string
+  email: string
+  pathId: string
+  pathTitle: string
+  state: ReportState
+  progress: { done: number; total: number }
+  dueAt: string | null
+}
+
+export interface PathReport {
+  rows: PathReportRow[]
+  total: number
+  page: number
+  pageSize: number
+  summary: Record<ReportState, number>
+}
+
+/** A learning path: an ordered group of courses followed as one unit. */
+export interface LearningPath {
+  id: string
+  title: string
+  description: string | null
+  status: CourseStatus
+  restricted: boolean
+  /** Each course requires the earlier ones. */
+  sequential: boolean
+  publishedAt: string | null
+  createdAt: string
+  updatedAt: string
+  courseCount: number
+  mandatory: boolean
+  dueAt: string | null
+  state: LearnerState
+  progress: { done: number; total: number }
+}
+
+export interface PathCourse {
+  id: string
+  title: string
+  description: string | null
+  icon: string
+  iconType: IconType
+  emoji: string | null
+  status: CourseStatus
+  /** The learner can take it (published and open to them). */
+  available: boolean
+  state: "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED"
+  lockedBy: { id: string; title: string }[]
+}
+
+export interface PathDetail extends LearningPath {
+  canManage: boolean
+  courses: PathCourse[]
+}
+
+export type UpdatePathPayload = Partial<
+  Pick<LearningPath, "title" | "description" | "restricted" | "sequential">
+>
+
 export interface MainNodeCompliance {
   mainNodeId: string
   total: number
@@ -442,6 +523,61 @@ export async function verifyCertificate(
   return res.json()
 }
 
+/** A public course as anyone sees it before signing up (docs/specs/grow/public-courses E6): no content, no progress. */
+export type PublicCourse = {
+  id: string
+  title: string
+  description: string | null
+  icon: string
+  iconType: IconType
+  emoji: string | null
+  estimatedMinutes: number
+  sections: {
+    title: string
+    steps: {
+      title: string
+      kind: "text" | "video" | "link" | "files" | "quiz"
+      minutes: number | null
+      optional: boolean
+      quiz: { questionCount: number; passPercent: number } | null
+    }[]
+  }[]
+  organization: { id: string; name: string; logoUrl: string | null }
+  /** Sign-up is open: the instance, the organization and mail all allow it. */
+  signupOpen: boolean
+}
+
+/** Public, no session: null when the course is not public (or the id is not one). */
+export async function getPublicCourse(
+  id: string
+): Promise<PublicCourse | null> {
+  try {
+    return await api.get<PublicCourse>(
+      `/public/courses/${encodeURIComponent(id)}`
+    )
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 400))
+      return null
+    throw err
+  }
+}
+
+/** Always the same answer for a new or a known address (the email says what comes next). */
+export const signupForPublicCourse = (
+  id: string,
+  body: {
+    firstName: string
+    lastName: string
+    email: string
+    locale: string
+    captchaToken?: string
+  }
+) =>
+  api.post<{ ok: true }>(
+    `/public/courses/${encodeURIComponent(id)}/signup`,
+    body
+  )
+
 /** ADMIN or a holder of GROW_COURSE_MANAGE: authors, assigns and archives any course. */
 export function isCourseManager(user: AuthUser | null): boolean {
   return (
@@ -462,6 +598,7 @@ export function canViewReports(user: AuthUser | null): boolean {
 
 export function reportQuery(filters: ReportFilters): string {
   const params = new URLSearchParams()
+  if (filters.pathId) params.set("pathId", filters.pathId)
   if (filters.courseId?.length)
     params.set("courseId", filters.courseId.join(","))
   if (filters.orgNodeId?.length)
@@ -470,6 +607,8 @@ export function reportQuery(filters: ReportFilters): string {
     params.set("positionId", filters.positionId.join(","))
   if (filters.status?.length) params.set("status", filters.status.join(","))
   if (filters.scope === "all") params.set("scope", "all")
+  if (filters.audience && filters.audience !== "all")
+    params.set("audience", filters.audience)
   if (filters.sort === "due") params.set("sort", "due")
   if (filters.order === "desc") params.set("order", "desc")
   if (filters.q?.trim()) params.set("q", filters.q.trim())
@@ -546,11 +685,20 @@ export const growApi = {
   },
 
   getComplianceDashboard: (
-    filters: Pick<ReportFilters, "courseId" | "orgNodeId" | "scope"> = {}
+    filters: Pick<
+      ReportFilters,
+      "courseId" | "orgNodeId" | "scope" | "audience"
+    > = {}
   ) => {
     const query = reportQuery(filters)
     return api.get<ComplianceDashboard>(
       `/grow/reports/compliance/dashboard${query ? `?${query}` : ""}`
+    )
+  },
+  getPathReport: (filters: ReportFilters = {}) => {
+    const query = reportQuery(filters)
+    return api.get<PathReport>(
+      `/grow/reports/compliance/paths${query ? `?${query}` : ""}`
     )
   },
   getComplianceByMainNode: () =>
@@ -679,26 +827,69 @@ export const growApi = {
       options
     ),
 
+  /** A video for a `video` block in a lesson's text; the lesson references it when saved. */
+  uploadInlineVideo: (
+    courseId: string,
+    file: File,
+    options: { onProgress?: (fraction: number) => void; signal?: AbortSignal }
+  ) =>
+    api.uploadFile<LessonFile>(
+      `/grow/courses/${courseId}/videos?name=${encodeURIComponent(file.name)}`,
+      file,
+      options
+    ),
+
   uploadCourseFile: (courseId: string, file: File) => {
     const form = new FormData()
     form.append("file", file)
     return api.upload<LessonFile>(`/grow/courses/${courseId}/files`, form)
   },
 
-  // Assignments
-  listAssignments: (courseId: string) =>
-    api.get<Assignment[]>(`/grow/courses/${courseId}/assignments`),
+  // Assignments of a course or a learning path
+  listAssignments: (id: string, kind: AssignableKind = "course") =>
+    api.get<Assignment[]>(`/grow/${kind}s/${id}/assignments`),
 
   addAssignment: (
-    courseId: string,
+    id: string,
     data: AssignmentRules & {
       principalType: PrincipalType
       principalId: string
-    }
-  ) => api.post<Assignment>(`/grow/courses/${courseId}/assignments`, data),
+    },
+    kind: AssignableKind = "course"
+  ) => api.post<Assignment>(`/grow/${kind}s/${id}/assignments`, data),
 
   updateAssignment: (id: string, data: AssignmentRules) =>
     api.patch<Assignment>(`/grow/assignments/${id}`, data),
 
   removeAssignment: (id: string) => api.del<void>(`/grow/assignments/${id}`),
+
+  // Prerequisites
+  getPrerequisites: (courseId: string) =>
+    api.get<Pick<CourseSettings, "id" | "title" | "status">[]>(
+      `/grow/courses/${courseId}/prerequisites`
+    ),
+  setPrerequisites: (courseId: string, courseIds: string[]) =>
+    api.put<Pick<CourseSettings, "id" | "title" | "status">[]>(
+      `/grow/courses/${courseId}/prerequisites`,
+      { courseIds }
+    ),
+
+  // Learning paths
+  listPaths: () => api.get<LearningPath[]>("/grow/paths"),
+  getPath: (id: string) => api.get<PathDetail>(`/grow/paths/${id}`),
+  createPath: (data: { title: string; description?: string }) =>
+    api.post<LearningPath>("/grow/paths", data),
+  updatePath: (id: string, data: UpdatePathPayload) =>
+    api.patch<LearningPath>(`/grow/paths/${id}`, data),
+  setPathCourses: (id: string, courseIds: string[]) =>
+    api.put<PathDetail>(`/grow/paths/${id}/courses`, { courseIds }),
+  publishPath: (id: string) =>
+    api.post<LearningPath>(`/grow/paths/${id}/publish`, {}),
+  archivePath: (id: string) =>
+    api.post<LearningPath>(`/grow/paths/${id}/archive`, {}),
+  restorePath: (id: string) =>
+    api.post<LearningPath>(`/grow/paths/${id}/restore`, {}),
+  deletePath: (id: string) => api.del<void>(`/grow/paths/${id}`),
 }
+
+export type AssignableKind = "course" | "path"

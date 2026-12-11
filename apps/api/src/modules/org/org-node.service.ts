@@ -318,7 +318,7 @@ export class OrgNodeService {
 
       if (dto.managerId) {
         const manager = await tx.user.findFirst({
-          where: { id: dto.managerId, organizationId: orgId, isActive: true },
+          where: { id: dto.managerId, organizationId: orgId, isActive: true, learnerAccountId: null },
           select: { firstName: true, lastName: true, ...MANAGER_PARTITION_SELECT },
         });
         if (!manager) throw new NotFoundException("Manager not found");
@@ -397,7 +397,7 @@ export class OrgNodeService {
       if (dto.managerId !== undefined && dto.managerId !== before.managerId) {
         if (dto.managerId) {
           const manager = await tx.user.findFirst({
-            where: { id: dto.managerId, organizationId: orgId, isActive: true },
+            where: { id: dto.managerId, organizationId: orgId, isActive: true, learnerAccountId: null },
             select: { firstName: true, lastName: true, ...MANAGER_PARTITION_SELECT },
           });
           if (!manager) throw new NotFoundException("Manager not found");
@@ -683,7 +683,7 @@ export class OrgNodeService {
     const result = await this.prisma.$transaction(async (tx) => {
       const stranded = isolated ? await this.strandedManagers(tx, orgId) : null;
       const user = await tx.user.findFirst({
-        where: { id: userId, organizationId: orgId, isActive: true },
+        where: { id: userId, organizationId: orgId, isActive: true, learnerAccountId: null },
         select: { id: true, role: true, isSuperAdmin: true, capabilities: { select: { capability: true } } },
       });
       if (!user) throw new NotFoundException("User not found");

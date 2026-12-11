@@ -58,6 +58,7 @@ export class InvitationSender implements OnModuleInit, OnModuleDestroy {
         select: {
           id: true,
           email: true,
+          externalEmail: true,
           firstName: true,
           isActive: true,
           passwordSetAt: true,

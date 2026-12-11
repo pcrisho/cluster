@@ -1,11 +1,28 @@
 export { EMPTY_DOC } from "./empty-doc";
 export {
+  CalloutNode,
+  EmbedNode,
   FileCardNode,
+  HighlightMark,
   ImageNode,
   PageMentionNode,
+  VideoNode,
+  WhiteboardNode,
   schemaExtensions,
 } from "./extensions";
+export {
+  EMBED_PROVIDERS,
+  EMBED_PROVIDER_LABELS,
+  EMBED_URL_MAX,
+  isEmbedProvider,
+  parseEmbedUrl,
+  type EmbedProvider,
+  type ParsedEmbed,
+} from "./embeds";
+export { EDITOR_TONES, isEditorTone, type EditorTone } from "./tones";
 export { collectImageKeys } from "./images";
+export { collectVideoKeys, countVideos } from "./videos";
+export { collectPageMentionIds } from "./page-mentions";
 export { extractText } from "./text";
 export { titleExtensions } from "./title";
 export {
@@ -43,3 +60,15 @@ export {
   type FileSignature,
   type FileType,
 } from "./file-types";
+export {
+  EMPTY_WHITEBOARD_SCENE,
+  InvalidWhiteboardError,
+  MAX_WHITEBOARD_ELEMENTS,
+  WHITEBOARD_SCHEMA_VERSION,
+  assertValidWhiteboardScene,
+  collectWhiteboardIds,
+  extractWhiteboardText,
+  type WhiteboardElement,
+  type WhiteboardFileMeta,
+  type WhiteboardScene,
+} from "./whiteboard";

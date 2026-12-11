@@ -58,7 +58,7 @@ export class CapabilityService {
 
   private async assertMember(orgId: string, memberId: string) {
     const member = await this.prisma.user.findFirst({
-      where: { id: memberId, organizationId: orgId },
+      where: { id: memberId, organizationId: orgId, learnerAccountId: null },
       select: { id: true },
     })
     if (!member) throw new NotFoundException("Member not found")

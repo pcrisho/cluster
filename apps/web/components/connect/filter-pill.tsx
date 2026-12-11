@@ -49,7 +49,10 @@ export function FilterPill({
           onChange({ ...filter, operator: op as DirectoryFilter["operator"] })
         }
       >
-        <SelectTrigger className="h-7 gap-1 border-0 bg-transparent px-1 text-xs shadow-none ring-0 focus:ring-0">
+        <SelectTrigger
+          size="sm"
+          className="gap-1 border-0 bg-transparent px-1.5 text-xs shadow-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-transparent dark:hover:bg-accent/60"
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent align="start">

@@ -8,6 +8,7 @@ const SAFE = {
   REDIS_PASSWORD: "r".repeat(32),
   AUTH_SECRET_KEY: "k".repeat(64),
   COLLAB_INTERNAL_SECRET: "c".repeat(64),
+  TURNSTILE_SECRET_KEY: "t".repeat(32),
   DATABASE_URL: "postgresql://cluster_app:7f3a9c1e5b2d4f6a8c0e@db:5432/cluster",
   DATABASE_SYSTEM_URL:
     "postgresql://cluster_system:5c8e0a2b4d6f8135792b@db:5432/cluster",

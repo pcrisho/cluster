@@ -65,6 +65,7 @@ export class PostsService {
         isPinned,
         pinnedExpiresAt: dto.pinnedExpiresAt ? new Date(dto.pinnedExpiresAt) : undefined,
         restricted: audienceWrite!.restricted,
+        commentsEnabled: dto.commentsEnabled ?? true,
         authorId: user.id,
         organizationId: orgId,
         ...(audienceWrite!.entries && audienceWrite!.entries.length > 0
@@ -97,7 +98,7 @@ export class PostsService {
           recipients ??
           (
             await this.prisma.user.findMany({
-              where: { organizationId: orgId, isActive: true },
+              where: { organizationId: orgId, isActive: true, learnerAccountId: null },
               select: { id: true },
             })
           ).map((m) => m.id)
@@ -148,6 +149,7 @@ export class PostsService {
           type: dto.type,
           isPinned: dto.isPinned,
           pinnedExpiresAt: dto.pinnedExpiresAt ? new Date(dto.pinnedExpiresAt) : undefined,
+          ...(dto.commentsEnabled !== undefined ? { commentsEnabled: dto.commentsEnabled } : {}),
           ...(audienceWrite
             ? {
                 restricted: audienceWrite.restricted,
@@ -164,8 +166,48 @@ export class PostsService {
       })
     })
     const scope = await this.partition.scopeFor(user)
+    if (dto.commentsEnabled !== undefined && dto.commentsEnabled !== post.commentsEnabled) {
+      const recipients = updated.restricted ? await this.postAccess.recipientUserIds(updated.id, orgId) : null
+      await bestEffort("post:updated event", () =>
+        this.gateway.emitPostUpdated(orgId, { postId: updated.id, commentsEnabled: updated.commentsEnabled }, recipients),
+      )
+    }
     const { audience, ...rest } = updated
     return { success: true, data: { ...rest, ...audienceForViewer(audience, scope) } }
+  }
+
+  async getPostById(postId: string, user: AuthenticatedUser) {
+    await this.postAccess.requireReadable(user, postId)
+    const [row, myLike, scope] = await Promise.all([
+      this.prisma.post.findFirstOrThrow({
+        where: { id: postId, organizationId: user.orgId },
+        include: {
+          author: { select: AUTHOR_SELECT },
+          audience: { include: AUDIENCE_INCLUDE },
+          likes: {
+            orderBy: NEWEST_LIKE_FIRST,
+            take: RECENT_LIKERS,
+            select: { user: { select: LIKER_SELECT } },
+          },
+          _count: { select: { comments: true, likes: true } },
+        },
+      }),
+      this.prisma.postLike.findFirst({
+        where: { postId, userId: user.id },
+        select: { id: true },
+      }),
+      this.partition.scopeFor(user),
+    ])
+    const { likes, audience, ...post } = row
+    return {
+      success: true,
+      data: {
+        ...post,
+        ...audienceForViewer(audience, scope),
+        likedByMe: myLike !== null,
+        recentLikers: likes.map((l) => l.user),
+      },
+    }
   }
 
   async deletePost(postId: string, userId: string, orgId: string, role: string) {

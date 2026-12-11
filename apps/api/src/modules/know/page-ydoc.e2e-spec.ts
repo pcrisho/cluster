@@ -52,6 +52,16 @@ describe("Page ydoc column", () => {
     expect(withDoc!.ydocRevision).toBe(1)
   })
 
+  it("omits whiteboard ydoc from queries unless asked for", async () => {
+    const board = await prisma.whiteboard.create({
+      data: { pageId, createdById: manager.id, ydoc: Buffer.from([4, 5]) },
+    })
+    expect(await prisma.whiteboard.findUnique({ where: { id: board.id } })).not.toHaveProperty("ydoc")
+    const withDoc = await prisma.whiteboard.findUnique({ where: { id: board.id }, omit: { ydoc: false } })
+    expect([...(withDoc!.ydoc as Uint8Array)]).toEqual([4, 5])
+    await prisma.whiteboard.delete({ where: { id: board.id } })
+  })
+
   it("clears lastEditedById when the editor is deleted", async () => {
     const editor = await createActor(app, "ydoc-editor", "COLLABORATOR", manager.orgId)
     await prisma.page.update({ where: { id: pageId }, data: { lastEditedById: editor.id } })

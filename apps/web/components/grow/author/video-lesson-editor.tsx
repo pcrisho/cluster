@@ -21,10 +21,14 @@ import {
 import { FieldError } from "@/components/ui/field"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
+import { LessonTextEditor } from "@/components/grow/author/lesson-text-editor"
 
 interface VideoLessonEditorProps {
+  courseId: string
   step: AuthorStep
   onSaved: (step: AuthorStep) => void
+  /** Autosave of the text under the video. */
+  onContentChange: (content: LessonContent) => void
 }
 
 interface Upload {
@@ -35,10 +39,20 @@ interface Upload {
 }
 
 /** The lesson's uploaded video: the upload itself saves the lesson (and replaces any previous video). */
-export function VideoLessonEditor({ step, onSaved }: VideoLessonEditorProps) {
+export function VideoLessonEditor({
+  courseId,
+  step,
+  onSaved,
+  onContentChange,
+}: VideoLessonEditorProps) {
   const t = useTranslations("grow.lessonVideo")
   const content = step.content as LessonContent
   const video = content.kind === "video" ? content.video : null
+  // The text saves with the video the lesson has now (a replaced video arrives through `step`).
+  const current = useRef(video)
+  useEffect(() => {
+    current.current = video
+  }, [video])
   const input = useRef<HTMLInputElement>(null)
   const [upload, setUpload] = useState<Upload | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -161,6 +175,28 @@ export function VideoLessonEditor({ step, onSaved }: VideoLessonEditorProps) {
         <p className="text-xs text-muted-foreground">{t("limits")}</p>
       )}
       {error && <FieldError>{error}</FieldError>}
+      {video && (
+        <section
+          aria-labelledby={`video-text-${step.id}`}
+          className="flex flex-col gap-1 pt-2"
+        >
+          <h3 id={`video-text-${step.id}`} className="text-sm font-medium">
+            {t("textLabel")}
+          </h3>
+          <p className="text-xs text-muted-foreground">{t("textHint")}</p>
+          <div className="px-4 py-2">
+            <LessonTextEditor
+              key={step.id}
+              courseId={courseId}
+              initialDoc={content.kind === "video" ? content.doc : null}
+              onChange={(doc) =>
+                current.current &&
+                onContentChange({ kind: "video", video: current.current, doc })
+              }
+            />
+          </div>
+        </section>
+      )}
       <input
         ref={input}
         type="file"

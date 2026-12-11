@@ -13,6 +13,7 @@ import type { Request, Response } from "express";
 import { pipeline } from "stream/promises";
 import { randomUUID } from "crypto";
 import {
+  AllowExternal,
   AllowFileCookie,
   CurrentUser,
   type AuthenticatedUser,
@@ -36,6 +37,7 @@ export class FilesController {
     private readonly access: FileAccessRegistry,
   ) {}
 
+  @AllowExternal()
   @AllowFileCookie()
   @Throttle({ default: { limit: 2000, ttl: 60000 } })
   @Get("*key")

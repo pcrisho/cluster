@@ -217,6 +217,73 @@ describe("Auth sweep e2e", () => {
     expect(left.events).toEqual(new Set([rows.events.recent.id]));
   });
 
+  it("--apply removes learner sign-ups never confirmed, and only those", async () => {
+    const org = (await user()).organizationId;
+    const learner = async (
+      name: string,
+      confirmed: boolean,
+      createdAt: Date,
+      linkExpiresAt?: Date,
+    ) => {
+      const account = await prisma.learnerAccount.create({
+        data: {
+          email: `${name}-${randomUUID()}@mail.com`,
+          passwordHash: confirmed ? "x" : null,
+          firstName: "Learner",
+          lastName: name,
+          createdAt,
+        },
+      });
+      const member = await prisma.user.create({
+        data: {
+          email: `ext-${randomUUID()}@external.invalid`,
+          passwordHash: "!external",
+          firstName: "Learner",
+          lastName: name,
+          organizationId: org,
+          learnerAccountId: account.id,
+        },
+      });
+      if (linkExpiresAt)
+        await prisma.passwordLink.create({
+          data: {
+            tokenHash: randomUUID(),
+            userId: member.id,
+            purpose: "INVITE",
+            expiresAt: linkExpiresAt,
+          },
+        });
+      return account.id;
+    };
+    const stale = await learner("stale", false, ago(8 * DAY), ago(DAY));
+    const recent = await learner("recent", false, ago(DAY), ahead(6 * DAY));
+    // asked for a new link: may still confirm
+    const relinked = await learner(
+      "relinked",
+      false,
+      ago(20 * DAY),
+      ahead(HOUR),
+    );
+    const confirmed = await learner("confirmed", true, ago(30 * DAY));
+
+    expect(
+      (await sweepAuth(prisma, { apply: false })).learners,
+    ).toBeGreaterThanOrEqual(1);
+    expect(await prisma.learnerAccount.count({ where: { id: stale } })).toBe(1);
+
+    await sweepAuth(prisma, { apply: true });
+    const left = await prisma.learnerAccount.findMany({
+      where: { id: { in: [stale, recent, relinked, confirmed] } },
+      select: { id: true },
+    });
+    expect(new Set(left.map((a) => a.id))).toEqual(
+      new Set([recent, relinked, confirmed]),
+    );
+    expect(
+      await prisma.user.count({ where: { learnerAccountId: stale } }),
+    ).toBe(0);
+  });
+
   it("the event retention is a parameter", async () => {
     const rows = await seed();
     await sweepAuth(prisma, { apply: true, eventsRetentionDays: 5 });

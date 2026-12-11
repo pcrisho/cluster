@@ -7,7 +7,12 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { getErrorMessage } from "@/lib/api"
-import { growApi, type Assignment, type AssignmentRules } from "@/lib/grow-api"
+import {
+  growApi,
+  type AssignableKind,
+  type Assignment,
+  type AssignmentRules,
+} from "@/lib/grow-api"
 import { useDates } from "@/lib/i18n/use-dates"
 import type { Principal } from "@/lib/org-api"
 import { Badge } from "@/components/ui/badge"
@@ -48,7 +53,9 @@ import {
 const localDate = (date: string) => new Date(`${date}T12:00:00`)
 
 interface AssignDialogProps {
+  /** The course, or the learning path when `kind` is "path". */
   course: { id: string; title: string }
+  kind?: AssignableKind
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -56,6 +63,7 @@ interface AssignDialogProps {
 /** Who a course is assigned to: people, areas and positions, mandatory or not, with a due date. Changes apply at once. */
 export function AssignDialog({
   course,
+  kind = "course",
   open,
   onOpenChange,
 }: AssignDialogProps) {
@@ -92,11 +100,11 @@ export function AssignDialog({
 
   const load = useCallback(async () => {
     try {
-      setEntries(await growApi.listAssignments(course.id))
+      setEntries(await growApi.listAssignments(course.id, kind))
     } catch (err) {
       toast.error(getErrorMessage(err))
     }
-  }, [course.id])
+  }, [course.id, kind])
 
   useEffect(() => {
     if (open) Promise.resolve().then(load)
@@ -127,10 +135,11 @@ export function AssignDialog({
 
   const add = (p: Principal) =>
     run("new", async () => {
-      const created = await growApi.addAssignment(course.id, {
-        principalType: p.type,
-        principalId: p.id,
-      })
+      const created = await growApi.addAssignment(
+        course.id,
+        { principalType: p.type, principalId: p.id },
+        kind
+      )
       setEntries((list) => [
         ...(list ?? []).filter((e) => e.id !== created.id),
         created,

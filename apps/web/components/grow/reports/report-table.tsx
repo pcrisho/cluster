@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Progress } from "@/components/ui/progress"
+import { StatusBadge } from "@/components/ui/status-badge"
 import { ReportStatus } from "./report-status"
 
 export function ReportTable({
@@ -80,9 +81,13 @@ export function ReportTable({
                   >
                     {row.name}
                   </button>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {row.area?.name ?? t("noArea")}
-                  </span>
+                  {row.external ? (
+                    <StatusBadge tone="info">{t("external")}</StatusBadge>
+                  ) : (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {row.area?.name ?? t("noArea")}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell>
                   <span className="block truncate" title={row.courseTitle}>
@@ -127,8 +132,13 @@ export function ReportTable({
               className="flex w-full min-w-0 items-center gap-3 px-3 py-2.5 text-left outline-none hover:bg-muted/50 focus-visible:bg-muted/50"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">
-                  {row.name}
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate text-sm font-medium">
+                    {row.name}
+                  </span>
+                  {row.external && (
+                    <StatusBadge tone="info">{t("external")}</StatusBadge>
+                  )}
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">
                   {row.courseTitle}

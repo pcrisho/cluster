@@ -5,13 +5,16 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import type { AuthenticatedUser } from "../../common/decorators";
+import { loadInstanceSettings } from "../../common/instance-settings";
 import { PrismaService } from "../../prisma/prisma.service";
 import { principalWhere } from "../org/principal";
 import { PrincipalService } from "../org/principal.service";
 import {
   courseAccess,
   decide,
+  externalCourseWhere,
   isCourseManager,
+  reachedWhere,
   visibleCourseWhere,
   type CourseNeed,
 } from "./course-access";
@@ -54,6 +57,14 @@ export class CourseAccessService {
       where: { id: courseId, organizationId: user.orgId },
     });
     if (!course) return null;
+    if (user.isExternal) {
+      // The list filter decides the single course too, so both always agree.
+      const learn =
+        (await this.prisma.course.count({
+          where: { AND: [{ id: course.id }, await this.externalWhere(user)] },
+        })) > 0;
+      return { course, access: { learn, manage: false, visible: learn } };
+    }
     // Only a restricted, published course needs to know who it is assigned to.
     const assigned =
       course.restricted &&
@@ -72,6 +83,7 @@ export class CourseAccessService {
   async visibleWhere(
     user: AuthenticatedUser,
   ): Promise<Prisma.CourseWhereInput> {
+    if (user.isExternal) return this.externalWhere(user);
     const manager = isCourseManager(user);
     const ctx = manager
       ? { userId: user.id, orgNodeIds: [], positionId: null }
@@ -83,8 +95,19 @@ export class CourseAccessService {
   async learnableWhere(
     user: AuthenticatedUser,
   ): Promise<Prisma.CourseWhereInput> {
+    if (user.isExternal) return this.externalWhere(user);
     const ctx = await this.principals.contextFor(user.id, user.orgId);
     return visibleCourseWhere(user.orgId, false, ctx);
+  }
+
+  private async externalWhere(
+    user: AuthenticatedUser,
+  ): Promise<Prisma.CourseWhereInput> {
+    return externalCourseWhere(
+      user.orgId,
+      user.id,
+      await loadInstanceSettings(this.prisma),
+    );
   }
 
   private async isAssigned(
@@ -93,8 +116,8 @@ export class CourseAccessService {
   ): Promise<boolean> {
     const ctx = await this.principals.contextFor(user.id, user.orgId);
     return (
-      (await this.prisma.courseAssignment.count({
-        where: { courseId, ...principalWhere(ctx) },
+      (await this.prisma.course.count({
+        where: { id: courseId, ...reachedWhere(principalWhere(ctx)) },
       })) > 0
     );
   }

@@ -2,7 +2,8 @@ import { randomUUID } from "crypto";
 import { orgKeyPrefix } from "../storage/file-url";
 
 /**
- * What a KNOW file belongs to. Every file of an owner lives in its folder:
+ * What a KNOW file belongs to. Its inline images live in its folder (documents have their own,
+ * `documentFolder`):
  *   organizations/{orgId}/pages/{pageId}/…   or   organizations/{orgId}/spaces/{spaceId}/…
  * Types and limits come from the shared catalog (`storage/file-rules.ts`).
  */

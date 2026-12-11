@@ -11,7 +11,8 @@ export type FileReadCheck = (
 /**
  * Who may read each stored file. Keys are `organizations/<org>/<segment>/<ownerId>/…`; the feature
  * that owns a segment registers its check (core cannot import features). `uploads/` (avatars, feed,
- * lesson text images) is organization-wide; a segment nobody registered is never served.
+ * lesson text images) is organization-wide; a segment nobody registered is never served. External
+ * learners read `uploads/` (lesson text images live there) and `grow/` only.
  */
 @Injectable()
 export class FileAccessRegistry {
@@ -30,6 +31,8 @@ export class FileAccessRegistry {
     if (!segment || !ownerId || [segment, ownerId, ...rest].includes(".."))
       return false
     if (segment === "uploads") return true
+    // External learners read only course files (docs/specs/grow/public-courses E8); the course still decides.
+    if (user.isExternal && segment !== "grow") return false
     const check = this.checks.get(segment)
     return check ? check(user, ownerId) : false
   }

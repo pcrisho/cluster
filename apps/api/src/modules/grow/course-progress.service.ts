@@ -14,6 +14,7 @@ import type { AuthenticatedUser } from "../../common/decorators";
 import { PrismaService } from "../../prisma/prisma.service";
 import { CertificatesService } from "./certificates.service";
 import { CourseAccessService } from "./course-access.service";
+import { CourseRequirementsService } from "./course-requirements.service";
 import { stepForLearner } from "./course-dto";
 import { blockingStep, orderSteps, progressOf } from "./step-order";
 
@@ -29,6 +30,7 @@ export class CourseProgressService {
     private readonly prisma: PrismaService,
     private readonly access: CourseAccessService,
     private readonly certificates: CertificatesService,
+    private readonly requirements: CourseRequirementsService,
   ) {}
 
   /** The ordered outline of a course and one learner's enrolment with the steps they have done. */
@@ -50,6 +52,10 @@ export class CourseProgressService {
 
   async enroll(user: AuthenticatedUser, courseId: string) {
     await this.access.requireCourse(user, courseId, "LEARN");
+    const started = await this.prisma.enrollment.count({
+      where: { courseId, userId: user.id },
+    });
+    await this.requirements.assertUnlocked(user, courseId, started > 0);
     const { status, startedAt, completedAt } = await this.ensureEnrollment(
       courseId,
       user.id,
@@ -69,9 +75,10 @@ export class CourseProgressService {
       courseId,
       preview ? "MANAGE" : "LEARN",
     );
-    const { ordered, done } = await this.state(courseId, user.id);
+    const { ordered, done, enrollment } = await this.state(courseId, user.id);
     const step = this.findStep(ordered, stepId);
     if (!preview) {
+      await this.requirements.assertUnlocked(user, courseId, !!enrollment);
       this.assertUnlocked(ordered, done, stepId, course.sequential);
       await this.ensureEnrollment(courseId, user.id);
     }
@@ -85,8 +92,9 @@ export class CourseProgressService {
     stepId: string,
   ) {
     const { course } = await this.access.requireCourse(user, courseId, "LEARN");
-    const { ordered, done } = await this.state(courseId, user.id);
+    const { ordered, done, enrollment } = await this.state(courseId, user.id);
     const step = this.findStep(ordered, stepId);
+    await this.requirements.assertUnlocked(user, courseId, !!enrollment);
     this.assertUnlocked(ordered, done, stepId, course.sequential);
     return { course, step, done };
   }

@@ -5,6 +5,7 @@ import { bestEffort } from "../../common/best-effort";
 import { acceptFile } from "../storage/file-rules";
 import { fileUrl, orgKeyPrefix } from "../storage/file-url";
 import { StorageService } from "../storage/storage.service";
+import { documentFolder } from "../documents/document.constants";
 import {
   buildImageKey,
   imageFolder,
@@ -13,7 +14,7 @@ import {
 } from "./media-owner";
 import { SpaceAccessService } from "./space-access.service";
 
-/** Files stored under a page or a space: inline images and document versions. */
+/** Files of a page or a space: inline images under its folder, and its documents' versions. */
 @Injectable()
 export class KnowMediaService {
   private readonly logger = new Logger(KnowMediaService.name);
@@ -28,6 +29,17 @@ export class KnowMediaService {
   deleteFolder(orgId: string, owner: MediaOwner) {
     return bestEffort(`delete files of ${owner.kind} ${owner.id}`, () =>
       this.storage.deletePrefix(ownerFolder(orgId, owner)),
+    );
+  }
+
+  /** Removes the stored versions of these documents (their rows are already gone). Failures are logged, never thrown. */
+  deleteDocuments(orgId: string, documentIds: string[]) {
+    return bestEffort(`delete files of ${documentIds.length} document(s)`, () =>
+      Promise.all(
+        documentIds.map((id) =>
+          this.storage.deletePrefix(documentFolder(orgId, id)),
+        ),
+      ),
     );
   }
 

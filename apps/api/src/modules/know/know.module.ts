@@ -1,13 +1,20 @@
 import { Module } from "@nestjs/common";
 import { PrismaModule } from "../../prisma/prisma.module";
+import { AuthModule } from "../auth/auth.module";
 import { CollabModule } from "../collab/collab.module";
+import { NotificationModule } from "../notification/notification.module";
 import { OrgModule } from "../org/org.module";
+import { KnowCommentsGateway } from "./know-comments.gateway";
 import { KnowFileAccess } from "./know-file-access";
 import { PageCollabProvider } from "./page-collab.provider";
+import { PageCommentsController } from "./page-comments.controller";
+import { PageCommentsService } from "./page-comments.service";
 import { PageMarkdownController } from "./page-markdown.controller";
 import { PageMarkdownService } from "./page-markdown.service";
 import { KnowMediaService } from "./know-media.service";
 import { PageMediaController } from "./page-media.controller";
+import { PageSharingController } from "./page-sharing.controller";
+import { PageSharingService } from "./page-sharing.service";
 import { PageVersionsController } from "./page-versions.controller";
 import { PageVersionsService } from "./page-versions.service";
 import { PagesController } from "./pages.controller";
@@ -23,20 +30,32 @@ import { SpacesController } from "./spaces.controller";
 import { SpacesService } from "./spaces.service";
 import { TagsController } from "./tags.controller";
 import { TagsService } from "./tags.service";
+import { WhiteboardCollabProvider } from "./whiteboard-collab.provider";
+import { WhiteboardsController } from "./whiteboards.controller";
+import { WhiteboardsService } from "./whiteboards.service";
 
 @Module({
-  imports: [PrismaModule, OrgModule, CollabModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    OrgModule,
+    CollabModule,
+    NotificationModule,
+  ],
   // SearchController first: `pages/search` must be registered before `pages/:id`.
   controllers: [
     SearchController,
     SpacesController,
     SpaceSharingController,
     PagesController,
+    PageSharingController,
+    PageCommentsController,
     PageVersionsController,
     PageMarkdownController,
     PageMediaController,
     SpaceMediaController,
     TagsController,
+    WhiteboardsController,
   ],
   providers: [
     SpaceAccessService,
@@ -48,9 +67,14 @@ import { TagsService } from "./tags.service";
     TagsService,
     SearchService,
     SpaceSharingService,
+    PageSharingService,
+    PageCommentsService,
+    KnowCommentsGateway,
     PageCollabProvider,
     SpaceCollabProvider,
     KnowFileAccess,
+    WhiteboardsService,
+    WhiteboardCollabProvider,
   ],
   exports: [SpaceAccessService],
 })

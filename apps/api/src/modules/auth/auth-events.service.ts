@@ -23,7 +23,9 @@ export type AuthEventType =
   | "RECOVERY_CODE_USED"
   | "RECOVERY_CODES_RENEWED"
   // An operator printed an access link (src/scripts/access-link.ts).
-  | "ACCESS_LINK_ISSUED";
+  | "ACCESS_LINK_ISSUED"
+  // An external learner moved to their member row in another organization (docs/specs/grow/public-courses).
+  | "ORG_SWITCHED";
 
 export interface AuthEventInput {
   userId?: string | null;

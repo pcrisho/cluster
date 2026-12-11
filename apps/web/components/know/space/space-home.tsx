@@ -1,13 +1,14 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import {
   FilePlusIcon,
-  FileTextIcon,
   LockIcon,
+  MessageSquareIcon,
+  MessageSquareOffIcon,
   MoreHorizontalIcon,
+  ShapesIcon,
   Trash2Icon,
   UploadIcon,
 } from "lucide-react"
@@ -15,8 +16,7 @@ import { toast } from "sonner"
 
 import { useAuth } from "@/lib/auth-context"
 import { useBreadcrumb } from "@/lib/breadcrumb-context"
-import { knowApi, type PageTreeNode, type Space } from "@/lib/know-api"
-import { pageTitle } from "@/lib/page-title"
+import { knowApi, type Space } from "@/lib/know-api"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,54 +36,32 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty"
 import { Input } from "@/components/ui/input"
-import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item"
 import { EntityGlyph } from "@/components/shared/entity-glyph"
 import { EntityIconPicker } from "@/components/shared/entity-icon-picker"
 import { ImportMarkdownDialog } from "@/components/know/import-markdown-dialog"
 import { SavingIndicator } from "@/components/shared/saving-indicator"
 import { ShareSpaceButton } from "@/components/know/share-space-button"
 import { SpaceDescription } from "@/components/know/space/space-description"
-import { AttachedFiles } from "@/components/shared/documents"
+import { ContentSection } from "@/components/know/content/content-section"
+import { filesOf } from "@/components/know/content/content-rows"
 import { useSpace } from "@/components/know/space/space-context"
 import { useSpaceDraft } from "@/components/know/space/use-space-draft"
 import { useCreatePage } from "@/components/know/use-create-page"
 import { useDates } from "@/lib/i18n/use-dates"
 import { useTranslations } from "next-intl"
 
-const RECENT = 6
-
-/** "First Last · " for whoever edited the page last (its author until someone edits it). */
-function lastEditor(page: PageTreeNode): string {
-  const editor = page.lastEditedBy ?? page.author
-  return editor ? `${editor.firstName} ${editor.lastName} · ` : ""
-}
-
-/** The landing page of a space: who it is, what it is for, and what changed lately. */
+/** The landing page of a space: who it is, what it is for, and what it holds. */
 export function SpaceHome({ space }: { space: Space }) {
   const th = useTranslations("know.home")
-  const ts = useTranslations("know.status")
   const tc = useTranslations("common")
   const t = useTranslations("know.space")
+  const tBoard = useTranslations("know.whiteboard")
+  const tComments = useTranslations("know.comments")
   const dates = useDates()
   const { user } = useAuth()
   const router = useRouter()
-  const { pages, canEdit, canManage, refresh } = useSpace()
+  const { pages, files, refreshFiles, canEdit, canManage, refresh } = useSpace()
   const { setItems: setBreadcrumb } = useBreadcrumb()
   const { draft, indicatorState, retryAll, handlers } = useSpaceDraft(
     space,
@@ -99,6 +77,23 @@ export function SpaceHome({ space }: { space: Space }) {
   }, [openShare, pathname])
   const [importOpen, setImportOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [togglingComments, setTogglingComments] = useState(false)
+
+  const handleToggleSpaceComments = async () => {
+    if (togglingComments) return
+    setTogglingComments(true)
+    try {
+      await knowApi.updateSpace(space.id, {
+        commentsEnabled: space.commentsEnabled === false,
+      })
+      toast.success(tComments("spaceToggleUpdated"))
+      await refresh()
+    } catch {
+      toast.error(tComments("spaceToggleFailed"))
+    } finally {
+      setTogglingComments(false)
+    }
+  }
 
   const canDelete =
     user?.role === "ADMIN" ||
@@ -111,10 +106,6 @@ export function SpaceHome({ space }: { space: Space }) {
       { label: space.name },
     ])
   }, [space.name, setBreadcrumb, t])
-
-  const recent = [...pages]
-    .sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt))
-    .slice(0, RECENT)
 
   const handleDelete = async () => {
     try {
@@ -206,10 +197,35 @@ export function SpaceHome({ space }: { space: Space }) {
                     <FilePlusIcon />
                     {t("newPage")}
                   </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={isCreating}
+                    onSelect={() => void create(undefined, "WHITEBOARD")}
+                  >
+                    <ShapesIcon />
+                    {tBoard("newWhiteboard")}
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setImportOpen(true)}>
                     <UploadIcon />
                     {t("importMarkdown")}
                   </DropdownMenuItem>
+                  {canManage && user?.organization.knowCommentsEnabled && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        disabled={togglingComments}
+                        onSelect={() => void handleToggleSpaceComments()}
+                      >
+                        {space.commentsEnabled === false ? (
+                          <MessageSquareIcon />
+                        ) : (
+                          <MessageSquareOffIcon />
+                        )}
+                        {space.commentsEnabled === false
+                          ? tComments("spaceToggleLabel")
+                          : tComments("spaceDisableLabel")}
+                      </DropdownMenuItem>
+                    </>
+                  )}
                   {canDelete && (
                     <>
                       <DropdownMenuSeparator />
@@ -238,74 +254,26 @@ export function SpaceHome({ space }: { space: Space }) {
               {t("restricted")}
             </Badge>
           )}
+          {user?.organization.knowCommentsEnabled &&
+            space.commentsEnabled === false && (
+              <Badge variant="outline" className="ml-1">
+                <MessageSquareOffIcon data-icon="inline-start" />
+                {tComments("spaceDisabledBadge")}
+              </Badge>
+            )}
         </div>
 
         <SpaceDescription space={space} canManage={canManage} />
       </header>
 
-      {recent.length === 0 ? (
-        <Empty className="border border-dashed">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <FileTextIcon />
-            </EmptyMedia>
-            <EmptyTitle>{t("noPages")}</EmptyTitle>
-            <EmptyDescription>
-              {canEdit ? t("noPagesEditor") : t("noPagesReader")}
-            </EmptyDescription>
-          </EmptyHeader>
-          {canEdit && (
-            <EmptyContent className="flex-row justify-center">
-              <Button disabled={isCreating} onClick={() => void create()}>
-                <FilePlusIcon data-icon="inline-start" />
-                {t("newPage")}
-              </Button>
-              <Button variant="outline" onClick={() => setImportOpen(true)}>
-                <UploadIcon data-icon="inline-start" />
-                {t("importMarkdown")}
-              </Button>
-            </EmptyContent>
-          )}
-        </Empty>
-      ) : (
-        <section aria-labelledby="recent-heading" className="space-y-3">
-          <h2
-            id="recent-heading"
-            className="text-sm font-medium text-muted-foreground"
-          >
-            {t("recent")}
-          </h2>
-          <ItemGroup>
-            {recent.map((page) => (
-              <Item key={page.id} asChild variant="outline" size="sm">
-                <Link href={`/know/spaces/${space.id}/${page.id}`}>
-                  <ItemMedia variant="icon">
-                    <EntityGlyph
-                      iconType={page.iconType}
-                      icon={page.icon}
-                      emoji={page.emoji}
-                    />
-                  </ItemMedia>
-                  <ItemContent>
-                    <ItemTitle>{pageTitle(page.title)}</ItemTitle>
-                    <ItemDescription>
-                      {lastEditor(page)}
-                      {dates.relative(page.updatedAt)}
-                    </ItemDescription>
-                  </ItemContent>
-                  {page.status !== "PUBLISHED" && (
-                    <Badge variant="outline">{ts(page.status)}</Badge>
-                  )}
-                </Link>
-              </Item>
-            ))}
-          </ItemGroup>
-        </section>
-      )}
-
-      <AttachedFiles
+      <ContentSection
+        spaceId={space.id}
         owner={{ kind: "space", id: space.id }}
-        canUpload={canManage}
+        childPages={pages.filter((p) => p.parentId === null)}
+        files={filesOf(files, { kind: "space", id: space.id })}
+        canWriteFiles={canManage}
+        onCreatePage={canEdit && !isCreating ? () => void create() : undefined}
+        onFilesChanged={() => void refreshFiles()}
       />
 
       {canEdit && (

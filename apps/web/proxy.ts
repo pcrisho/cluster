@@ -11,6 +11,7 @@ const urls = {
   api: API_URL,
   ws: process.env.NEXT_PUBLIC_WS_URL || new URL(API_URL).origin,
   collab: process.env.NEXT_PUBLIC_COLLAB_URL || "ws://localhost:3002",
+  turnstile: !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
 }
 
 /** A fresh nonce per page request: Next puts it on its own scripts, the layout on next-themes'. */

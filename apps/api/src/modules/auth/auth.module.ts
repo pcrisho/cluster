@@ -19,6 +19,11 @@ import { SecurityMailService } from "./security-mail.service";
 import { MfaFlowService } from "./mfa-flow.service";
 import { AuthChallengeService } from "./auth-challenge.service";
 import { InvitationSender } from "./invitation-sender";
+import { LearnerService } from "./learner.service";
+import {
+  LearnerController,
+  LearnerSignupController,
+} from "./learner.controller";
 import { MailModule } from "../mail/mail.module";
 
 @Module({
@@ -34,7 +39,13 @@ import { MailModule } from "../mail/mail.module";
       }),
     }),
   ],
-  controllers: [AuthController, MfaController, SessionsController],
+  controllers: [
+    AuthController,
+    MfaController,
+    SessionsController,
+    LearnerController,
+    LearnerSignupController,
+  ],
   providers: [
     AuthService,
     AuthUserService,
@@ -51,6 +62,7 @@ import { MailModule } from "../mail/mail.module";
     AuthChallengeService,
     SecurityMailService,
     InvitationSender,
+    LearnerService,
   ],
   exports: [
     SecurityMailService,

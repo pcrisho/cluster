@@ -2,10 +2,17 @@
 
 import { useEffect, useState } from "react"
 import { useParams } from "next/navigation"
-import { BadgeCheckIcon, CircleHelpIcon, SearchXIcon } from "lucide-react"
+import {
+  BadgeCheckIcon,
+  CircleHelpIcon,
+  CopyIcon,
+  SearchXIcon,
+} from "lucide-react"
+import { toast } from "sonner"
 
 import { verifyCertificate, type VerifiedCertificate } from "@/lib/grow-api"
 import { ClusterWordmark } from "@/components/shared/cluster-wordmark"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useDates } from "@/lib/i18n/use-dates"
 import { useTranslations } from "next-intl"
@@ -31,10 +38,22 @@ export default function VerifyPage() {
       .catch(() => setState({ kind: "error" }))
   }, [code])
 
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      toast.success(t("linkCopied"))
+    } catch {
+      toast.error(t("copyFailed"))
+    }
+  }
+
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <header className="p-6 print:hidden">
-        <ClusterWordmark label={t("logo")} className="h-8 w-auto text-foreground" />
+        <ClusterWordmark
+          label={t("logo")}
+          className="h-8 w-auto text-foreground"
+        />
       </header>
       <main className="flex flex-1 items-center justify-center px-4 pb-16">
         <section
@@ -50,6 +69,14 @@ export default function VerifyPage() {
             </div>
           ) : state.kind === "valid" ? (
             <div className="flex flex-col gap-6">
+              {state.cert.organizationLogoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- the API's public logo, not a static asset
+                <img
+                  src={state.cert.organizationLogoUrl}
+                  alt={state.cert.organizationName}
+                  className="mx-auto h-12 max-w-48 object-contain"
+                />
+              )}
               <div className="flex flex-col items-center gap-2">
                 <BadgeCheckIcon className="size-10 text-success" aria-hidden />
                 <h1 className="text-xl font-semibold">{t("valid")}</h1>
@@ -83,6 +110,14 @@ export default function VerifyPage() {
                   ),
                 })}
               </p>
+              <Button
+                variant="outline"
+                className="self-center print:hidden"
+                onClick={() => void copyLink()}
+              >
+                <CopyIcon data-icon="inline-start" />
+                {t("copyLink")}
+              </Button>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">

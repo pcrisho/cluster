@@ -17,6 +17,8 @@ import { assertIconFields } from "./know-validation";
 import { pageDocumentName } from "./page-collab.provider";
 import { spaceDocumentName } from "./space-collab.provider";
 import { KnowMediaService } from "./know-media.service";
+import { WhiteboardsService } from "./whiteboards.service";
+import { KnowCommentsGateway } from "./know-comments.gateway";
 import { pageOwner, spaceOwner } from "./media-owner";
 import { SpaceAccessService } from "./space-access.service";
 import { toSpaceDto } from "./space-dto";
@@ -27,8 +29,10 @@ export class SpacesService {
     private readonly prisma: PrismaService,
     private readonly access: SpaceAccessService,
     private readonly media: KnowMediaService,
+    private readonly boards: WhiteboardsService,
     private readonly collab: CollabClient,
     private readonly partition: PartitionService,
+    private readonly commentsGateway: KnowCommentsGateway,
   ) {}
 
   /** Under isolation only a crosser may make a space visible to every main node (node-partitions rule 5). */
@@ -36,7 +40,8 @@ export class SpacesService {
     if (isolated && !isCrosser(user))
       throw new ForbiddenException({
         code: "ISOLATION_OPEN_SPACE",
-        message: "Only a person who sees every main node can make a space visible to all of them",
+        message:
+          "Only a person who sees every main node can make a space visible to all of them",
       });
   }
 
@@ -163,6 +168,8 @@ export class SpacesService {
     const data: Record<string, unknown> = {};
     if (dto.name !== undefined) data.name = dto.name;
     if (dto.restricted !== undefined) data.restricted = dto.restricted;
+    if (dto.commentsEnabled !== undefined)
+      data.commentsEnabled = dto.commentsEnabled;
     if (dto.icon !== undefined) data.icon = dto.icon;
     if (dto.iconType !== undefined) data.iconType = dto.iconType;
     if (dto.emoji !== undefined) data.emoji = dto.emoji;
@@ -172,10 +179,14 @@ export class SpacesService {
       data,
     });
     // Restricting or opening a space changes who can open its pages.
-    if (dto.restricted !== undefined)
-      await bestEffort("collab recheck", () =>
-        this.collab.recheck({ scope: "all" }),
-      );
+    if (dto.restricted !== undefined) {
+      await Promise.all([
+        bestEffort("collab recheck", () =>
+          this.collab.recheck({ scope: "all" }),
+        ),
+        bestEffort("comments ws evict", () => this.commentsGateway.evictAll()),
+      ]);
+    }
 
     await audit(this.prisma, {
       action: "Space.UPDATE",
@@ -187,11 +198,13 @@ export class SpacesService {
         name: existing.name,
         iconType: existing.iconType,
         emoji: existing.emoji,
+        commentsEnabled: existing.commentsEnabled,
       },
       newValues: {
         name: space.name,
         iconType: space.iconType,
         emoji: space.emoji,
+        commentsEnabled: space.commentsEnabled,
       },
     });
 
@@ -219,10 +232,26 @@ export class SpacesService {
       where: { spaceId },
       select: { id: true, ydocRevision: true },
     });
+    const documents = await this.prisma.document.findMany({
+      where: { OR: [{ spaceId }, { page: { spaceId } }] },
+      select: { id: true },
+    });
+    const boards = await this.prisma.whiteboard.findMany({
+      where: { page: { spaceId } },
+      select: { id: true },
+    });
     await this.prisma.space.delete({ where: { id: spaceId } });
     await Promise.all([
       this.media.deleteFolder(orgId, spaceOwner(spaceId)),
+      this.media.deleteDocuments(
+        orgId,
+        documents.map((d) => d.id),
+      ),
       ...pages.map((p) => this.media.deleteFolder(orgId, pageOwner(p.id))),
+      this.boards.removeBoards(
+        orgId,
+        boards.map((b) => b.id),
+      ),
     ]);
     // Only a page or a description that was opened in live editing can have a document in collab.
     await Promise.all(

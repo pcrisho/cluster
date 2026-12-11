@@ -41,7 +41,9 @@ export function PageTitleBlock({
   const tk = useTranslations("know")
   const t = useTranslations("know.page")
   const hasIcon =
-    page.iconType === "EMOJI" ? !!page.emoji : !!page.icon && page.icon !== "file-text"
+    page.iconType === "EMOJI"
+      ? !!page.emoji
+      : !!page.icon && page.icon !== "file-text"
   const glyph = (
     <EntityGlyph
       iconType={page.iconType}
@@ -65,7 +67,11 @@ export function PageTitleBlock({
           onRemove={onIconRemove}
         >
           {hasIcon ? (
-            <Button variant="ghost" className="h-auto w-fit p-1" aria-label={t("changeIcon")}>
+            <Button
+              variant="ghost"
+              className="h-auto w-fit p-1"
+              aria-label={t("changeIcon")}
+            >
               {glyph}
             </Button>
           ) : (

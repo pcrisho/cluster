@@ -21,3 +21,6 @@ coverage/
 
 # Obsidian vault settings (local to each machine)
 .obsidian/
+
+# Excalidraw fonts, copied from node_modules before dev and build (apps/web/scripts/copy-excalidraw-assets.mjs)
+apps/web/public/excalidraw-assets/

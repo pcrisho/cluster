@@ -20,8 +20,9 @@ export default function AccountPage() {
         description={t("accountDescription")}
       />
       <ProfilePanel user={user} />
-      <ChangePasswordCard />
-      <SecurityCard />
+      {/* External learners change their password with "Forgot password?" and have no 2FA (closed routes). */}
+      {!user.isExternal && <ChangePasswordCard />}
+      {!user.isExternal && <SecurityCard />}
       {/* Turning 2FA on or off signs out the other sessions: list them again. */}
       <SessionsCard key={String(user.mfaEnabled)} />
     </PageContainer>

@@ -43,6 +43,8 @@ import {
   LearnerStatusBadge,
   NewBadge,
 } from "@/components/grow/learn/learner-status-badge"
+import { YourOrganizations } from "@/components/grow/learn/your-organizations"
+import { useAuth } from "@/lib/auth-context"
 
 /** Completed courses beyond this many fold under "Completed (n)". */
 const COMPLETED_SHOWN = 3
@@ -50,6 +52,7 @@ const COMPLETED_SHOWN = 3
 /** The learner's landing: what is required of them, what they started and what to take next. */
 export function MyLearning() {
   const t = useTranslations("grow.myLearningPage")
+  const { user } = useAuth()
   const { setItems: setBreadcrumb } = useBreadcrumb()
   const [data, setData] = useState<MyLearningData | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -96,57 +99,63 @@ export function MyLearning() {
 
   return (
     <div className="flex flex-col gap-8">
-      <section
-        aria-labelledby="required-heading"
-        className="flex flex-col gap-3"
-      >
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 id="required-heading" className="text-base font-semibold">
-            {t("requiredForYou")}
-          </h2>
-          {pending.length > 0 && (
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {t("pendingCount", { count: pending.length })}
-            </span>
-          )}
-        </div>
-        {data.required.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <ListChecksIcon className="size-4 shrink-0" aria-hidden />
-            {t("nothingRequired")}
-          </p>
-        ) : (
-          <>
-            <ul className="divide-y rounded-lg border">
-              {[...pending, ...completed.slice(0, COMPLETED_SHOWN)].map((c) => (
-                <RequiredRow key={c.id} course={c} />
-              ))}
-            </ul>
-            {completed.length > COMPLETED_SHOWN && (
-              <Collapsible>
-                <CollapsibleTrigger asChild>
-                  <Button variant="ghost" size="sm" className="group">
-                    <ChevronDownIcon
-                      data-icon="inline-start"
-                      className="transition-transform group-data-[state=open]:rotate-180"
-                    />
-                    {t("moreCompleted", {
-                      count: completed.length - COMPLETED_SHOWN,
-                    })}
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <ul className="mt-2 divide-y rounded-lg border">
-                    {completed.slice(COMPLETED_SHOWN).map((c) => (
-                      <RequiredRow key={c.id} course={c} />
-                    ))}
-                  </ul>
-                </CollapsibleContent>
-              </Collapsible>
+      {user?.isExternal && <YourOrganizations />}
+      {/* Assignments never reach external learners (docs/specs/grow/public-courses E8). */}
+      {!user?.isExternal && (
+        <section
+          aria-labelledby="required-heading"
+          className="flex flex-col gap-3"
+        >
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="required-heading" className="text-base font-semibold">
+              {t("requiredForYou")}
+            </h2>
+            {pending.length > 0 && (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {t("pendingCount", { count: pending.length })}
+              </span>
             )}
-          </>
-        )}
-      </section>
+          </div>
+          {data.required.length === 0 ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <ListChecksIcon className="size-4 shrink-0" aria-hidden />
+              {t("nothingRequired")}
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y rounded-lg border">
+                {[...pending, ...completed.slice(0, COMPLETED_SHOWN)].map(
+                  (c) => (
+                    <RequiredRow key={c.id} course={c} />
+                  )
+                )}
+              </ul>
+              {completed.length > COMPLETED_SHOWN && (
+                <Collapsible>
+                  <CollapsibleTrigger asChild>
+                    <Button variant="ghost" size="sm" className="group">
+                      <ChevronDownIcon
+                        data-icon="inline-start"
+                        className="transition-transform group-data-[state=open]:rotate-180"
+                      />
+                      {t("moreCompleted", {
+                        count: completed.length - COMPLETED_SHOWN,
+                      })}
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <ul className="mt-2 divide-y rounded-lg border">
+                      {completed.slice(COMPLETED_SHOWN).map((c) => (
+                        <RequiredRow key={c.id} course={c} />
+                      ))}
+                    </ul>
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       {data.inProgress.length > 0 && (
         <CardsSection title={t("continueLearning")} id="continue">

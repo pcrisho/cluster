@@ -1,4 +1,5 @@
 import { INestApplication } from "@nestjs/common"
+import { randomUUID } from "crypto"
 import request from "supertest"
 import { SystemPrismaService } from "../../prisma/system-prisma.service"
 import { StorageService } from "../storage/storage.service"
@@ -75,7 +76,7 @@ describe("KNOW e2e", () => {
       ["PATCH", () => http.patch(api(`/pages/${pageB}/move`)).send({ parentId: null, index: 0 })],
       ["POST", () => http.post(api(`/spaces/${spaceB}/pages`)).send({ title: "x" })],
       ["POST", () => http.post(api(`/pages/${pageB}/versions`)).send({})],
-      ["GET", () => http.get(api(`/pages/${pageB}/documents`))],
+      ["GET", () => http.get(api(`/spaces/${spaceB}/files`))],
       ["DELETE", () => http.delete(api(`/pages/${pageB}`))],
       ["DELETE", () => http.delete(api(`/spaces/${spaceB}`))],
     ])("%s is 404 for org A", async (_m, call) => {
@@ -264,16 +265,17 @@ describe("KNOW e2e", () => {
       ["page", () => `/pages/${draft}`],
       ["archived page", () => `/pages/${archived}`],
       ["page versions", () => `/pages/${draft}/versions`],
-      ["page documents", () => `/pages/${draft}/documents`],
       ["document versions", () => `/documents/${docId}/versions`],
       ["document download", () => `/documents/${docId}/versions/${docVersionId}/download`],
     ])("%s answers 404", async (_name, path) => {
       expect((await asCollab(path())).status).toBe(404)
     })
 
-    it("page tree and mention search leave them out", async () => {
+    it("page tree, file list and mention search leave them out", async () => {
       const tree = await asCollab(`/spaces/${spaceId}/pages`).expect(200)
       expect(tree.body.data).toEqual([])
+      const files = await asCollab(`/spaces/${spaceId}/files`).expect(200)
+      expect(files.body.data).toEqual([])
       const mentions = await asCollab(`/pages/search?q=Draft&spaceId=${spaceId}`).expect(200)
       expect(mentions.body.data).toEqual([])
     })
@@ -286,13 +288,15 @@ describe("KNOW e2e", () => {
     it("a collaborator sees the page once it is published", async () => {
       await http.patch(api(`/pages/${draft}/status`)).set(managerA.auth).send({ status: "PUBLISHED" }).expect(200)
       await asCollab(`/pages/${draft}`).expect(200)
-      await asCollab(`/pages/${draft}/documents`).expect(200)
+      const files = await asCollab(`/spaces/${spaceId}/files`).expect(200)
+      expect(files.body.data.map((d: { id: string }) => d.id)).toEqual([docId])
     })
   })
 
   describe("deleting content removes its files", () => {
     const PDF = Buffer.from("%PDF-1.4\nfile\n")
     const fileStatus = async (key: string) => (await http.get(`/api/v1/files/${key}`).set(managerA.auth)).status
+    const stored = async (key: string) => (await app.get(StorageService).listObjects(key)).length > 0
     const addDocument = async (pageId: string) => {
       const res = await http
         .post(api(`/pages/${pageId}/documents`))
@@ -307,9 +311,9 @@ describe("KNOW e2e", () => {
       const space = await mkSpace(managerA, "Cleanup page")
       const page = await mkPage(managerA, space, { title: "gone" })
       const keys = [await addImage(page.id), await addDocument(page.id)]
-      for (const k of keys) expect(await fileStatus(k)).toBe(200)
+      for (const k of keys) expect(await stored(k)).toBe(true)
       await http.delete(api(`/pages/${page.id}`)).set(managerA.auth).expect(200)
-      for (const k of keys) expect(await fileStatus(k)).toBe(404)
+      for (const k of keys) expect(await stored(k)).toBe(false)
     })
 
     describe("an image removed from a page body", () => {
@@ -393,6 +397,22 @@ describe("KNOW e2e", () => {
         expect(await fileStatus(orphan)).toBe(404)
         expect(await fileStatus(used)).toBe(200)
       })
+
+      it("finds and deletes document files no version row knows", async () => {
+        const space = await mkSpace(managerA, "Sweep documents")
+        const kept = await addDocument((await mkPage(managerA, space, { title: "p" })).id)
+        const orphan = `organizations/${managerA.orgId}/documents/${randomUUID()}/v1.pdf`
+        await app
+          .get(StorageService)
+          .putObject(orphan, { buffer: PDF, size: PDF.length, mimetype: "application/pdf" } as Express.Multer.File)
+
+        const found = await sweep(false, 0)
+        expect(found).toContain(orphan)
+        expect(found).not.toContain(kept)
+        await sweep(true, 0)
+        expect(await stored(orphan)).toBe(false)
+        expect(await stored(kept)).toBe(true)
+      })
     })
 
     it("a deleted space takes the files of all its pages with it, and only those", async () => {
@@ -401,10 +421,12 @@ describe("KNOW e2e", () => {
       const keptImage = await addImage((await mkPage(managerA, keep, { title: "kept" })).id)
       const p1 = await mkPage(managerA, space, { title: "p1" })
       const p2 = await mkPage(managerA, space, { title: "p2", parentId: p1.id })
+      const keptDocument = await addDocument((await mkPage(managerA, keep, { title: "kept doc" })).id)
       const keys = [await addImage(p1.id), await addDocument(p2.id)]
       await http.delete(api(`/spaces/${space}`)).set(managerA.auth).expect(200)
-      for (const k of keys) expect(await fileStatus(k)).toBe(404)
+      for (const k of keys) expect(await stored(k)).toBe(false)
       expect(await fileStatus(keptImage)).toBe(200)
+      expect(await stored(keptDocument)).toBe(true)
     })
   })
 
@@ -481,6 +503,50 @@ describe("KNOW e2e", () => {
       expect(await versions()).toBe(1) // only the one made on creation
       await http.post(api(`/pages/${page.id}/versions`)).set(managerA.auth).send({}).expect(201)
       expect(await versions()).toBe(2)
+    })
+
+    describe("publishing keeps a version", () => {
+      const routes: [string, (id: string, status: string) => request.Test][] = [
+        ["PATCH /pages/:id", (id, status) => http.patch(api(`/pages/${id}`)).set(managerA.auth).send({ status })],
+        ["PATCH /pages/:id/status", (id, status) => http.patch(api(`/pages/${id}/status`)).set(managerA.auth).send({ status })],
+      ]
+      const prisma = () => app.get(SystemPrismaService)
+      const count = (pageId: string) => prisma().pageVersion.count({ where: { pageId } })
+
+      it.each(routes)("%s: draft to published makes exactly one version, audited, by the actor", async (_n, send) => {
+        const space = await mkSpace(managerA, "Publish version")
+        const page = await mkPage(managerA, space, { title: "p", status: "DRAFT" })
+        expect(await count(page.id)).toBe(1) // creation
+        const res = await send(page.id, "PUBLISHED").expect(200)
+        expect(res.body.versionSaved).toBe(true)
+        expect(await count(page.id)).toBe(2)
+        const last = await prisma().pageVersion.findFirstOrThrow({ where: { pageId: page.id }, orderBy: { version: "desc" } })
+        expect(last.authorId).toBe(managerA.id)
+        expect(await prisma().auditLog.count({ where: { action: "PageVersion.CREATE", entityId: last.id } })).toBe(1)
+      })
+
+      it.each(routes)("%s: no version when not publishing or already published", async (_n, send) => {
+        const space = await mkSpace(managerA, "No publish version")
+        const page = await mkPage(managerA, space, { title: "p", status: "DRAFT" })
+        expect((await send(page.id, "ARCHIVED").expect(200)).body.versionSaved).toBe(false)
+        await send(page.id, "PUBLISHED").expect(200)
+        expect((await send(page.id, "PUBLISHED").expect(200)).body.versionSaved).toBe(false)
+        expect((await send(page.id, "DRAFT").expect(200)).body.versionSaved).toBe(false)
+        expect(await count(page.id)).toBe(2) // creation + the one publish
+      })
+
+      it("a viewer cannot publish and another organization sees nothing", async () => {
+        const space = await mkSpace(managerA, "Publish denied")
+        const draft = await mkPage(managerA, space, { title: "p", status: "DRAFT" })
+        const visible = await mkPage(managerA, space, { title: "v" })
+        for (const suffix of ["", "/status"]) {
+          // a draft is invisible to a viewer; a visible page is readable but not writable
+          await http.patch(api(`/pages/${draft.id}${suffix}`)).set(collabA.auth).send({ status: "PUBLISHED" }).expect(404)
+          await http.patch(api(`/pages/${draft.id}${suffix}`)).set(managerB.auth).send({ status: "PUBLISHED" }).expect(404)
+          await http.patch(api(`/pages/${visible.id}${suffix}`)).set(collabA.auth).send({ status: "PUBLISHED" }).expect(403)
+        }
+        expect(await count(draft.id)).toBe(1)
+      })
     })
   })
 

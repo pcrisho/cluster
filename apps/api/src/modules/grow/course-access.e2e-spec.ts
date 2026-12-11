@@ -33,6 +33,7 @@ describe("Course access e2e", () => {
       modules: ["GROW"],
       capabilities: u.capabilities.map((c) => c.capability),
       locale: "en",
+      isExternal: false,
     };
   };
   const course = (data: Partial<Prisma.CourseUncheckedCreateInput> = {}) =>
@@ -59,7 +60,9 @@ describe("Course access e2e", () => {
     try {
       const user = await asUser(actor);
       // The service runs inside a request in the app; here the organization is set by hand.
-      await withOrg(user.orgId, () => access.requireCourse(user, courseId, need));
+      await withOrg(user.orgId, () =>
+        access.requireCourse(user, courseId, need),
+      );
       return 200;
     } catch (err) {
       return (err as { status?: number }).status;

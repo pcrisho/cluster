@@ -3,9 +3,11 @@ import { LOCKOUT } from "./lockout";
 
 const DAY_MS = 24 * 60 * 60_000;
 export const DEFAULT_EVENTS_RETENTION_DAYS = 365;
+/** An unconfirmed learner sign-up goes after this long: the invitation link lasts 7 days. */
+const UNCONFIRMED_LEARNER_DAYS = 7;
 
 export type SweepCounts = Record<
-  "sessions" | "challenges" | "links" | "throttle" | "events",
+  "sessions" | "challenges" | "links" | "throttle" | "events" | "learners",
   number
 >;
 
@@ -22,6 +24,8 @@ export async function sweepAuth(
     | "passwordLink"
     | "loginThrottle"
     | "authEvent"
+    | "learnerAccount"
+    | "user"
   >,
   options: { apply: boolean; eventsRetentionDays?: number; now?: Date },
 ): Promise<SweepCounts> {
@@ -62,5 +66,31 @@ export async function sweepAuth(
     events: await run(prisma.authEvent, {
       createdAt: { lt: new Date(t - retention * DAY_MS) },
     }),
+    learners: await sweepUnconfirmedLearners(prisma, now, options.apply),
   };
+}
+
+/**
+ * Learner sign-ups never confirmed: no password, older than an invitation and no live link left (a new link
+ * would let them confirm, so they stay). Such an account never signed in, so its member rows hold nothing.
+ * Without a live link nobody can set the password meanwhile, so deleting the rows first is safe.
+ */
+async function sweepUnconfirmedLearners(
+  prisma: Pick<PrismaClient, "learnerAccount" | "user">,
+  now: Date,
+  apply: boolean,
+): Promise<number> {
+  const stale = {
+    passwordHash: null,
+    createdAt: {
+      lt: new Date(now.getTime() - UNCONFIRMED_LEARNER_DAYS * DAY_MS),
+    },
+    members: { none: { passwordLink: { is: { expiresAt: { gte: now } } } } },
+  };
+  if (!apply) return prisma.learnerAccount.count({ where: stale });
+  await prisma.user.deleteMany({ where: { learnerAccount: { is: stale } } });
+  const { count } = await prisma.learnerAccount.deleteMany({
+    where: { ...stale, members: { none: {} } },
+  });
+  return count;
 }

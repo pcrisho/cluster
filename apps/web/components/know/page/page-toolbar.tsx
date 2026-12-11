@@ -3,8 +3,17 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import {
+  ArchiveIcon,
   DownloadIcon,
+  EyeIcon,
+  FileImageIcon,
+  FileJsonIcon,
   HistoryIcon,
+  ImageIcon,
+  LockIcon,
+  MessageSquareIcon,
+  PencilIcon,
+  Share2Icon,
   MoreHorizontalIcon,
   SaveIcon,
   Trash2Icon,
@@ -31,7 +40,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -40,12 +48,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { EntityViewEditToggle } from "@/components/know/entity-view-edit-toggle"
-import { SavingIndicator } from "@/components/shared/saving-indicator"
-import { ShareSpaceButton } from "@/components/know/share-space-button"
+import { ShareSpaceDialog } from "@/components/know/share-space-dialog"
+import { SharePageDialog } from "@/components/know/page/share-page-dialog"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import { pageTitle } from "@/lib/page-title"
+import { useSpace } from "@/components/know/space/space-context"
+import { PageStatusControl } from "@/components/know/page/page-status-control"
 import { PageDetailsPopover } from "@/components/know/page/page-details-popover"
 import { PageVersionsSheet } from "@/components/know/page/page-versions-sheet"
-import { ConnectionStatus } from "@/components/shared/collab/connection-status"
+import { SyncStatus } from "@/components/shared/collab/sync-status"
 import { PresenceAvatars } from "@/components/shared/collab/presence-avatars"
 import { useTranslations } from "next-intl"
 
@@ -60,6 +75,14 @@ interface PageToolbarProps {
   onStatusChange: (status: PageStatus) => void
   onParentChange: (parentId: string | null) => void
   onTagsChange: (tagIds: string[]) => void
+  onCommentsEnabledChange?: (enabled: boolean) => void
+  showCommentsButton?: boolean
+  commentsOpen?: boolean
+  openCommentsCount?: number
+  totalCommentsCount?: number
+  onToggleComments?: () => void
+  /** WHITEBOARD pages: download the board (they have no Markdown or versions). */
+  onExportWhiteboard?: (format: "png" | "svg" | "excalidraw") => void
   /** The page or the tree changed: fetch them again. */
   onChanged: () => void
 }
@@ -87,14 +110,50 @@ export function PageToolbar({
   onStatusChange,
   onParentChange,
   onTagsChange,
+  onCommentsEnabledChange,
+  showCommentsButton = false,
+  commentsOpen = false,
+  openCommentsCount = 0,
+  totalCommentsCount = 0,
+  onToggleComments,
+  onExportWhiteboard,
   onChanged,
 }: PageToolbarProps) {
+  const isWhiteboard = page.kind === "WHITEBOARD"
+  const tBoard = useTranslations("know.whiteboard")
   const ts = useTranslations("know.status")
   const tc = useTranslations("common")
   const t = useTranslations("know.page")
+  const tComments = useTranslations("know.comments")
   const router = useRouter()
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
+  const [pageAccessOpen, setPageAccessOpen] = useState(false)
+  const { space, canManage, refresh, files } = useSpace()
+  const isRestricted = Boolean(page.restricted || page.inheritedRestricted)
+  const nearestAncestor = page.inheritedFrom?.[page.inheritedFrom.length - 1]
+  const restrictionLabel = page.restricted
+    ? t("restrictedBadge")
+    : nearestAncestor
+      ? t("inheritedRestrictedBadge", {
+          name: pageTitle(nearestAncestor.title),
+        })
+      : t("restrictedBadge")
+  const fileCount = files.filter((f) => f.pageId === page.id).length
+  const editKey = `know:page:edit:${page.id}`
+  // Same default and storage as the canvas, which reads the key on its own.
+  const [editing, setEditing] = useState(
+    () =>
+      typeof window === "undefined" ||
+      window.sessionStorage.getItem(editKey) !== "false"
+  )
+  const toggleEdit = () => {
+    window.sessionStorage.setItem(editKey, String(!editing))
+    setEditing(!editing)
+    onToggleEdit()
+  }
 
   const saveVersion = async () => {
     try {
@@ -136,72 +195,207 @@ export function PageToolbar({
     }
   }
 
+  const handleStatusRequest = (next: PageStatus) => {
+    if (
+      page.status === "DRAFT" &&
+      next === "PUBLISHED" &&
+      openCommentsCount > 0
+    ) {
+      setPublishConfirmOpen(true)
+      return
+    }
+    onStatusChange(next)
+  }
+
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1">
-      {page.status !== "PUBLISHED" && (
-        <Badge variant="outline" className="mr-auto">
-          {ts(page.status)}
-        </Badge>
+    <div className="flex shrink-0 items-center gap-3">
+      <div className="flex items-center gap-1">
+        {collab && <PresenceAvatars peers={collab.peers} />}
+        <SyncStatus savingState={savingState} collabStatus={collab?.status} />
+      </div>
+      {isRestricted && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {canManage ? (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={restrictionLabel}
+                onClick={() => setPageAccessOpen(true)}
+              >
+                <LockIcon className="size-4 text-muted-foreground" />
+              </Button>
+            ) : (
+              <span
+                className="inline-flex size-8 items-center justify-center text-muted-foreground"
+                aria-label={restrictionLabel}
+              >
+                <LockIcon className="size-4" />
+              </span>
+            )}
+          </TooltipTrigger>
+          <TooltipContent>{restrictionLabel}</TooltipContent>
+        </Tooltip>
       )}
-      {collab && <PresenceAvatars peers={collab.peers} />}
-      {collab && collab.status !== "connected" && (
-        <ConnectionStatus status={collab.status} />
-      )}
-      <SavingIndicator state={savingState} />
-      {canEdit && (
-        <EntityViewEditToggle
-          storageKey={`know:page:edit:${page.id}`}
-          onChange={onToggleEdit}
-        />
+      {showCommentsButton && onToggleComments && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant={commentsOpen ? "secondary" : "ghost"}
+              size={openCommentsCount > 0 ? "sm" : "icon-sm"}
+              aria-pressed={commentsOpen}
+              aria-label={
+                openCommentsCount > 0
+                  ? tComments("openButtonCount", { count: openCommentsCount })
+                  : tComments("openButton")
+              }
+              onClick={onToggleComments}
+              className={openCommentsCount > 0 ? "gap-1.5 px-2" : undefined}
+            >
+              <MessageSquareIcon className="size-4" />
+              {openCommentsCount > 0 && (
+                <span className="text-xs font-medium tabular-nums">
+                  {openCommentsCount > 99 ? "99+" : openCommentsCount}
+                </span>
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {openCommentsCount > 0
+              ? tComments("openButtonCount", { count: openCommentsCount })
+              : tComments("openButton")}
+          </TooltipContent>
+        </Tooltip>
       )}
       <PageDetailsPopover
         page={page}
         pageTree={pageTree}
         availableTags={availableTags}
         canEdit={canEdit}
-        onStatusChange={onStatusChange}
+        canManage={canManage}
+        onOpenPageAccess={() => setPageAccessOpen(true)}
         onParentChange={onParentChange}
         onTagsChange={onTagsChange}
+        onCommentsEnabledChange={onCommentsEnabledChange}
       />
-      <ShareSpaceButton />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={t("actions")}>
-            <MoreHorizontalIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52">
-          {canEdit && (
-            <DropdownMenuItem onSelect={() => void saveVersion()}>
-              <SaveIcon />
-              {t("saveVersion")}
-            </DropdownMenuItem>
-          )}
-          {canEdit && (
-            <DropdownMenuItem onSelect={() => setVersionsOpen(true)}>
-              <HistoryIcon />
-              {t("history")}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => void exportMarkdown()}>
-            <DownloadIcon />
-            {t("export")}
-          </DropdownMenuItem>
-          {canEdit && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setDeleteOpen(true)}
-              >
-                <Trash2Icon />
-                {t("delete")}
+      <div className="flex items-center gap-1">
+        <PageStatusControl
+          page={page}
+          canEdit={canEdit}
+          onStatusChange={handleStatusRequest}
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={t("actions")}>
+              <MoreHorizontalIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            className="w-max max-w-[calc(100vw-2rem)] min-w-52"
+          >
+            {canEdit && (
+              <DropdownMenuItem onSelect={toggleEdit}>
+                {editing ? <EyeIcon /> : <PencilIcon />}
+                <span className="line-clamp-2">
+                  {editing ? t("readingMode") : t("editingMode")}
+                </span>
               </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            )}
+            {space && canManage && (
+              <DropdownMenuItem onSelect={() => setPageAccessOpen(true)}>
+                <LockIcon />
+                <span className="line-clamp-2">{t("pageAccess")}</span>
+              </DropdownMenuItem>
+            )}
+            {space && canManage && (
+              <DropdownMenuItem onSelect={() => setShareOpen(true)}>
+                <Share2Icon />
+                <span className="line-clamp-2">{t("spaceAccess")}</span>
+              </DropdownMenuItem>
+            )}
+            {(canEdit || (space && canManage)) && <DropdownMenuSeparator />}
+            {canEdit && !isWhiteboard && (
+              <DropdownMenuItem onSelect={() => void saveVersion()}>
+                <SaveIcon />
+                <span className="line-clamp-2">{t("saveVersion")}</span>
+              </DropdownMenuItem>
+            )}
+            {canEdit && !isWhiteboard && (
+              <DropdownMenuItem onSelect={() => setVersionsOpen(true)}>
+                <HistoryIcon />
+                <span className="line-clamp-2">{t("history")}</span>
+              </DropdownMenuItem>
+            )}
+            {isWhiteboard ? (
+              onExportWhiteboard && (
+                <>
+                  <DropdownMenuItem onSelect={() => onExportWhiteboard("png")}>
+                    <ImageIcon />
+                    <span className="line-clamp-2">{tBoard("exportPng")}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onExportWhiteboard("svg")}>
+                    <FileImageIcon />
+                    <span className="line-clamp-2">{tBoard("exportSvg")}</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => onExportWhiteboard("excalidraw")}
+                  >
+                    <FileJsonIcon />
+                    <span className="line-clamp-2">
+                      {tBoard("exportExcalidraw")}
+                    </span>
+                  </DropdownMenuItem>
+                </>
+              )
+            ) : (
+              <DropdownMenuItem onSelect={() => void exportMarkdown()}>
+                <DownloadIcon />
+                <span className="line-clamp-2">{t("export")}</span>
+              </DropdownMenuItem>
+            )}
+            {canEdit && <DropdownMenuSeparator />}
+            {canEdit && page.status !== "ARCHIVED" && (
+              <DropdownMenuItem onSelect={() => onStatusChange("ARCHIVED")}>
+                <ArchiveIcon />
+                <span className="line-clamp-2">{ts("archive")}</span>
+              </DropdownMenuItem>
+            )}
+            {canEdit && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setDeleteOpen(true)}
+                >
+                  <Trash2Icon />
+                  <span className="line-clamp-2">{t("delete")}</span>
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
+      {space && canManage && (
+        <SharePageDialog
+          pageId={page.id}
+          pageName={page.title}
+          open={pageAccessOpen}
+          onOpenChange={setPageAccessOpen}
+          onChanged={onChanged}
+        />
+      )}
+      {space && canManage && (
+        <ShareSpaceDialog
+          spaceId={space.id}
+          spaceName={space.name}
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          onChanged={() => void refresh()}
+        />
+      )}
       {canEdit && (
         <PageVersionsSheet
           pageId={page.id}
@@ -215,12 +409,41 @@ export function PageToolbar({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("deleteBody")}</AlertDialogDescription>
+            <AlertDialogDescription>
+              {t("deleteBody")}
+              {fileCount > 0 && ` ${t("deleteFiles", { count: fileCount })}`}
+              {totalCommentsCount > 0 &&
+                ` ${t("deleteComments", { count: totalCommentsCount })}`}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={deletePage}>
               {t("delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog
+        open={publishConfirmOpen}
+        onOpenChange={setPublishConfirmOpen}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("publishWithCommentsTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("publishWithCommentsBody", { count: openCommentsCount })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tc("cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setPublishConfirmOpen(false)
+                onStatusChange("PUBLISHED")
+              }}
+            >
+              {t("publishWithCommentsConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

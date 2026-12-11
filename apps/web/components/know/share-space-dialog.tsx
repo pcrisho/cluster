@@ -20,7 +20,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { PRINCIPAL_ICON, PrincipalPicker } from "@/components/shared/principal-picker"
+import {
+  PRINCIPAL_ICON,
+  PrincipalPicker,
+} from "@/components/shared/principal-picker"
 import { getErrorMessage } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { knowApi, type AccessEntry, type AccessRole } from "@/lib/know-api"
@@ -38,7 +41,13 @@ interface ShareSpaceDialogProps {
   onChanged: () => void
 }
 
-export function ShareSpaceDialog({ spaceId, spaceName, open, onOpenChange, onChanged }: ShareSpaceDialogProps) {
+export function ShareSpaceDialog({
+  spaceId,
+  spaceName,
+  open,
+  onOpenChange,
+  onChanged,
+}: ShareSpaceDialogProps) {
   const tr = useTranslations("know.roles")
   const t = useTranslations("know.share")
   const { user } = useAuth()
@@ -81,8 +90,10 @@ export function ShareSpaceDialog({ spaceId, spaceName, open, onOpenChange, onCha
 
   /** Losing your own access, or the last manager, is allowed but deserves a second look. */
   function confirmRisk(entry: AccessEntry, nextRole: AccessRole | null) {
-    if (!entries || entry.role !== "MANAGER" || nextRole === "MANAGER") return true
-    const isMe = entry.principal.type === "USER" && entry.principal.id === user?.id
+    if (!entries || entry.role !== "MANAGER" || nextRole === "MANAGER")
+      return true
+    const isMe =
+      entry.principal.type === "USER" && entry.principal.id === user?.id
     const lastManager = entries.filter((e) => e.role === "MANAGER").length === 1
     if (isMe && user?.role !== "ADMIN") {
       return confirm(t("loseAccess"))
@@ -93,7 +104,9 @@ export function ShareSpaceDialog({ spaceId, spaceName, open, onOpenChange, onCha
     return true
   }
 
-  const taken = new Set((entries ?? []).map((e) => `${e.principal.type}:${e.principal.id}`))
+  const taken = new Set(
+    (entries ?? []).map((e) => `${e.principal.type}:${e.principal.id}`)
+  )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -111,26 +124,39 @@ export function ShareSpaceDialog({ spaceId, spaceName, open, onOpenChange, onCha
           </div>
         ) : (
           <div className="min-w-0 space-y-5">
-            <section className="flex items-center gap-3 rounded-lg border p-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">
-                {restricted ? <LockIcon className="size-4" /> : <GlobeIcon className="size-4" />}
+            <section className="flex items-start gap-3 rounded-lg border p-3">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
+                {restricted ? (
+                  <LockIcon className="size-4" />
+                ) : (
+                  <GlobeIcon className="size-4" />
+                )}
               </div>
-              <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Select
                   value={restricted ? "restricted" : "open"}
                   disabled={busy}
                   onValueChange={(value) =>
-                    run(() => knowApi.updateSpace(spaceId, { restricted: value === "restricted" }))
+                    run(() =>
+                      knowApi.updateSpace(spaceId, {
+                        restricted: value === "restricted",
+                      })
+                    )
                   }
                 >
-                  <SelectTrigger size="sm" className="w-full border-0 px-0 shadow-none" aria-label={t("generalAccess")}>
+                  <SelectTrigger
+                    className="w-full"
+                    aria-label={t("generalAccess")}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="open" disabled={openLocked}>
                       {t("open")}
                     </SelectItem>
-                    <SelectItem value="restricted">{t("restricted")}</SelectItem>
+                    <SelectItem value="restricted">
+                      {t("restricted")}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
@@ -141,7 +167,9 @@ export function ShareSpaceDialog({ spaceId, spaceName, open, onOpenChange, onCha
                       : t("openHint")}
                 </p>
                 {isolated && !restricted && (
-                  <p className="text-xs text-muted-foreground">{t("visibleToEveryMainNode")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("visibleToEveryMainNode")}
+                  </p>
                 )}
               </div>
             </section>
@@ -149,26 +177,33 @@ export function ShareSpaceDialog({ spaceId, spaceName, open, onOpenChange, onCha
             <section className="space-y-2">
               <h3 className="text-sm font-medium">{t("people")}</h3>
               {entries.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  {t("nobody")}
-                </p>
+                <p className="text-sm text-muted-foreground">{t("nobody")}</p>
               )}
               <p className="text-xs text-muted-foreground">
-                {ROLES.map((role) => `${tr(role)}: ${tr(`${role}_hint`)}`).join(" · ")}
+                {ROLES.map((role) => `${tr(role)}: ${tr(`${role}_hint`)}`).join(
+                  " · "
+                )}
               </p>
               {hiddenCount > 0 && (
-                <p className="text-xs text-muted-foreground">{t("hiddenEntries", { count: hiddenCount })}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("hiddenEntries", { count: hiddenCount })}
+                </p>
               )}
               <ul className="space-y-1">
                 {entries.map((entry) => {
                   const Icon = PRINCIPAL_ICON[entry.principal.type]
                   return (
-                    <li key={entry.id} className="flex items-center gap-3 rounded-md px-1 py-1.5">
+                    <li
+                      key={entry.id}
+                      className="flex items-center gap-3 rounded-md px-1 py-1.5"
+                    >
                       <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
                         <Icon className="size-4 text-muted-foreground" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium">{entry.principal.name}</div>
+                        <div className="truncate text-sm font-medium">
+                          {entry.principal.name}
+                        </div>
                         <div className="truncate text-xs text-muted-foreground">
                           {entry.principal.type === "USER"
                             ? entry.principal.detail
@@ -184,11 +219,23 @@ export function ShareSpaceDialog({ spaceId, spaceName, open, onOpenChange, onCha
                         disabled={busy}
                         onValueChange={(role) => {
                           if (confirmRisk(entry, role as AccessRole)) {
-                            void run(() => knowApi.setAccessRole(spaceId, entry.id, role as AccessRole))
+                            void run(() =>
+                              knowApi.setAccessRole(
+                                spaceId,
+                                entry.id,
+                                role as AccessRole
+                              )
+                            )
                           }
                         }}
                       >
-                        <SelectTrigger size="sm" className="w-28" aria-label={t("roleOf", { name: entry.principal.name })}>
+                        <SelectTrigger
+                          size="sm"
+                          className="w-28"
+                          aria-label={t("roleOf", {
+                            name: entry.principal.name,
+                          })}
+                        >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -206,7 +253,10 @@ export function ShareSpaceDialog({ spaceId, spaceName, open, onOpenChange, onCha
                         disabled={busy}
                         aria-label={t("remove", { name: entry.principal.name })}
                         onClick={() => {
-                          if (confirmRisk(entry, null)) void run(() => knowApi.removeAccess(spaceId, entry.id))
+                          if (confirmRisk(entry, null))
+                            void run(() =>
+                              knowApi.removeAccess(spaceId, entry.id)
+                            )
                         }}
                       >
                         <XIcon className="size-4" />
@@ -224,12 +274,20 @@ export function ShareSpaceDialog({ spaceId, spaceName, open, onOpenChange, onCha
                   onPick={(p: Principal) => {
                     setAdding(false)
                     void run(() =>
-                      knowApi.addAccess(spaceId, { principalType: p.type, principalId: p.id, role: "VIEWER" })
+                      knowApi.addAccess(spaceId, {
+                        principalType: p.type,
+                        principalId: p.id,
+                        role: "VIEWER",
+                      })
                     )
                   }}
                 />
               ) : (
-                <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAdding(true)}
+                >
                   <PlusIcon data-icon="inline-start" />
                   {t("add")}
                 </Button>

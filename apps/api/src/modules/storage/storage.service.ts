@@ -6,6 +6,7 @@ import {
   OnModuleInit,
 } from "@nestjs/common";
 import {
+  CopyObjectCommand,
   CreateBucketCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
@@ -78,7 +79,9 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
   /** Health check: the bucket answers. */
   async ping(): Promise<boolean> {
     await this.client.send(
-      new HeadBucketCommand({ Bucket: process.env.STORAGE_BUCKET || "cluster" }),
+      new HeadBucketCommand({
+        Bucket: process.env.STORAGE_BUCKET || "cluster",
+      }),
     );
     return true;
   }
@@ -133,6 +136,18 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
       queueSize: 2,
     });
     await upload.done();
+  }
+
+  /** Copies an object inside the bucket, on the storage server. */
+  async copyObject(from: string, to: string): Promise<void> {
+    const bucket = process.env.STORAGE_BUCKET || "cluster";
+    await this.client.send(
+      new CopyObjectCommand({
+        Bucket: bucket,
+        CopySource: `${bucket}/${from.split("/").map(encodeURIComponent).join("/")}`,
+        Key: to,
+      }),
+    );
   }
 
   /** Size in bytes; 404 when the object does not exist. */
@@ -213,7 +228,9 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
           found.push({ name: object.Key, lastModified: object.LastModified });
         }
       }
-      continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined;
+      continuationToken = res.IsTruncated
+        ? res.NextContinuationToken
+        : undefined;
     } while (continuationToken);
     return found;
   }

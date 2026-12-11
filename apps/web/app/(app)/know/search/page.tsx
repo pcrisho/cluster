@@ -3,13 +3,12 @@
 import { useState, useEffect, useCallback } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import {
-  SearchIcon,
-  FileTextIcon,
-  ArrowLeftIcon,
-} from "lucide-react"
+import { SearchIcon, FileTextIcon, ArrowLeftIcon } from "lucide-react"
 
 import { knowApi, type SearchResult, type Space } from "@/lib/know-api"
+import { documentsApi } from "@/lib/documents/api"
+import type { FileSearchResult } from "@/lib/documents/types"
+import { DocumentIcon, fileHref } from "@/lib/documents/utils"
 import { useBreadcrumb } from "@/lib/breadcrumb-context"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -38,6 +37,7 @@ export default function SearchPage() {
 
   const [query, setQuery] = useState(queryParam)
   const [results, setResults] = useState<SearchResult[]>([])
+  const [files, setFiles] = useState<FileSearchResult[]>([])
   const [spaces, setSpaces] = useState<Space[]>([])
   const [spaceFilter, setSpaceFilter] = useState(spaceFilterParam)
   const [isLoading, setIsLoading] = useState(false)
@@ -56,19 +56,23 @@ export default function SearchPage() {
   const performSearch = useCallback(async (q: string, spaceId?: string) => {
     if (!q.trim()) {
       setResults([])
+      setFiles([])
       setHasSearched(false)
       return
     }
     setIsLoading(true)
     setHasSearched(true)
     try {
-      const result = await knowApi.search(
-        q.trim(),
-        spaceId && spaceId !== "all" ? spaceId : undefined
-      )
+      const space = spaceId && spaceId !== "all" ? spaceId : undefined
+      const [result, found] = await Promise.all([
+        knowApi.search(q.trim(), space),
+        documentsApi.search(q.trim(), space).catch(() => ({ data: [] })),
+      ])
       setResults(result.data)
+      setFiles(found.data)
     } catch {
       setResults([])
+      setFiles([])
     } finally {
       setIsLoading(false)
     }
@@ -107,9 +111,7 @@ export default function SearchPage() {
         </Button>
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t("subtitle")}
-          </p>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
       </div>
 
@@ -124,7 +126,7 @@ export default function SearchPage() {
           />
         </div>
         <Select value={spaceFilter} onValueChange={setSpaceFilter}>
-          <SelectTrigger className="w-[180px] bg-background/50">
+          <SelectTrigger className="w-full sm:w-44">
             <SelectValue placeholder={t("allSpaces")} />
           </SelectTrigger>
           <SelectContent>
@@ -145,7 +147,7 @@ export default function SearchPage() {
 
       {isLoading ? (
         <SearchResultsSkeleton />
-      ) : hasSearched && results.length === 0 ? (
+      ) : hasSearched && results.length === 0 && files.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-4 py-20">
           <div className="rounded-full bg-muted p-4">
             <SearchIcon className="size-8 text-muted-foreground" />
@@ -172,7 +174,7 @@ export default function SearchPage() {
       ) : (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            {t("count", { count: results.length, query })}
+            {t("count", { count: results.length + files.length, query })}
           </p>
           {results.map((result) => (
             <Link
@@ -194,16 +196,54 @@ export default function SearchPage() {
                       {result.author.firstName} {result.author.lastName}
                     </span>
                     <span>&middot;</span>
-                    <span>{tc("version", { version: result._count.versions })}</span>
-                    <span>&middot;</span>
                     <span>
-                      {dates.instant(result.updatedAt)}
+                      {tc("version", { version: result._count.versions })}
                     </span>
+                    <span>&middot;</span>
+                    <span>{dates.instant(result.updatedAt)}</span>
                   </div>
                 </div>
               </div>
             </Link>
           ))}
+          {files.length > 0 && (
+            <section
+              className="flex flex-col gap-3 pt-3"
+              aria-labelledby="file-results"
+            >
+              <h2
+                id="file-results"
+                className="text-sm font-medium text-muted-foreground"
+              >
+                {t("files")}
+              </h2>
+              {files.map((file) => (
+                <Link
+                  key={file.id}
+                  href={fileHref(file)}
+                  className="flex items-start gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50"
+                >
+                  <DocumentIcon
+                    mimetype={file.mimetype}
+                    className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{file.name}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <Badge variant="secondary">{file.spaceName}</Badge>
+                      <span>
+                        {file.pageTitle
+                          ? t("inPage", { page: file.pageTitle })
+                          : t("spaceRoot")}
+                      </span>
+                      <span>&middot;</span>
+                      <span>{dates.instant(file.updatedAt)}</span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </section>
+          )}
         </div>
       )}
     </div>

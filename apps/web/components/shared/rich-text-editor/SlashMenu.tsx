@@ -20,6 +20,8 @@ import {
   type FileUploadHandler,
   type ImageUploadHandler,
   type SlashItem,
+  type VideoUploadHandler,
+  type WhiteboardCreateHandler,
 } from "@/lib/rich-text/slash-items"
 
 export interface SlashCommandOptions {
@@ -27,6 +29,14 @@ export interface SlashCommandOptions {
   onFileUpload?: FileUploadHandler
   /** Shows the "Image" item and receives the chosen image. */
   onImageUpload?: ImageUploadHandler
+  /** Shows the "Subpage" item when the host can create pages inline. */
+  canCreatePage?: boolean
+  /** Shows the "Link to page" item when page mentions are enabled. */
+  pageMentions?: boolean
+  /** Shows the "Whiteboard" item (KNOW pages) and creates the board it embeds. */
+  onCreateWhiteboard?: WhiteboardCreateHandler
+  /** Shows the "Video" item (GROW lessons) and uploads the video it inserts. */
+  onUploadVideo?: VideoUploadHandler
 }
 
 // Own key: `pageMention` also runs a Suggestion, and two plugins with the
@@ -42,7 +52,14 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
   },
 
   addProseMirrorPlugins() {
-    const { onFileUpload, onImageUpload } = this.options
+    const {
+      onFileUpload,
+      onImageUpload,
+      canCreatePage,
+      pageMentions,
+      onCreateWhiteboard,
+      onUploadVideo,
+    } = this.options
     return [
       Suggestion<SlashItem>({
         editor: this.editor,
@@ -53,7 +70,17 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
           state.doc.resolve(range.from).parent.type.name !== "codeBlock",
         // Built on every keystroke so the titles follow the current language.
         items: ({ query }) =>
-          filterSlashItems(getSlashItems(onFileUpload, onImageUpload), query),
+          filterSlashItems(
+            getSlashItems({
+              onFileUpload,
+              onImageUpload,
+              canCreatePage,
+              pageMentions,
+              onCreateWhiteboard,
+              onUploadVideo,
+            }),
+            query
+          ),
         command: ({ editor, range, props }) => props.command({ editor, range }),
         render: renderSlashMenu,
       }),

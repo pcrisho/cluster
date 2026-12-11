@@ -69,6 +69,7 @@ export class CelebrationsService {
       where: {
         organizationId: orgId,
         isActive: true,
+        learnerAccountId: null,
         profile: { isNot: null },
         ...this.partition.peopleFilter(scope),
       },
@@ -124,6 +125,7 @@ export class CelebrationsService {
         id: targetUserId,
         organizationId: orgId,
         isActive: true,
+        learnerAccountId: null,
         ...(targetUserId !== userId ? this.partition.peopleFilter(scope) : {}),
       },
       select: { id: true },

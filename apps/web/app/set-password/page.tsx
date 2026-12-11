@@ -20,6 +20,7 @@ import { PasswordInput } from "@/components/shared/password-input"
 import { useAuth } from "@/lib/auth-context"
 import { homePath } from "@/lib/modules"
 import { getErrorMessage } from "@/lib/api"
+import { safeNext } from "@/lib/safe-next"
 import { useTranslations } from "next-intl"
 
 /** Target of invitation and password-reset emails: /set-password?token=… */
@@ -29,6 +30,8 @@ function SetPasswordForm() {
   const searchParams = useSearchParams()
   // Read once: the token then leaves the address bar and the history (docs/specs/auth/hardening R-33).
   const [token] = useState(() => searchParams.get("token") ?? "")
+  // Where the link leads after (a learner's course); read with the token, before the address is cleared.
+  const [next] = useState(() => safeNext(searchParams.get("next")))
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has("token"))
       window.history.replaceState(null, "", window.location.pathname)
@@ -43,8 +46,8 @@ function SetPasswordForm() {
   const [challenge, setChallenge] = useState<MfaChallenge | null>(null)
 
   useEffect(() => {
-    if (done && user) router.push(homePath(user))
-  }, [done, user, router])
+    if (done && user) router.push(next ?? homePath(user))
+  }, [done, user, router, next])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()

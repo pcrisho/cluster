@@ -3,7 +3,7 @@
  *
  * The schema (nodes, marks, attributes, HTML rules) comes from
  * `@cluster/editor-schema`, shared with the API. This module adds the
- * view layer on top: the React card for `fileCard`, the upload plugins
+ * view layer on top: the React cards for `fileCard` and `embed`, the upload plugins
  * for `image` and `fileCard`, the `@` popup for `pageMention`, the `/`
  * menu.
  *
@@ -13,12 +13,16 @@
 import { toast } from "sonner"
 import type { Extensions as TiptapExtensions } from "@tiptap/core"
 // Type-only: these add the chain commands (toggleBold, toggleTaskList, ...)
-// to `Editor`; the schema's StarterKit and TaskList provide them at runtime.
+// to `Editor`; the schema extensions provide them at runtime.
 import type {} from "@tiptap/starter-kit"
+import type {} from "@tiptap/extension-details"
+import type {} from "@tiptap/extension-highlight"
+import type {} from "@tiptap/extension-table"
 import type {} from "@tiptap/extension-task-list"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import type { EditorView } from "@tiptap/pm/view"
 import Placeholder from "@tiptap/extension-placeholder"
+import Typography from "@tiptap/extension-typography"
 import { schemaExtensions } from "@cluster/editor-schema"
 
 import { ImageUpload } from "@/components/shared/rich-text-editor/image-upload-extension"
@@ -28,6 +32,11 @@ import {
   uploadProblem,
 } from "@/lib/documents/file-types"
 import { SlashCommand } from "@/components/shared/rich-text-editor/SlashMenu"
+import type { VideoUploadHandler } from "@/lib/rich-text/slash-items"
+import { CalloutWithView } from "@/lib/rich-text/extensions/callout-extension"
+import { CodeBlockWithHighlight } from "@/lib/rich-text/extensions/code-block-extension"
+import { DragFeedback } from "@/lib/rich-text/extensions/drag-feedback-extension"
+import { EmbedWithView } from "@/lib/rich-text/extensions/embed-extension"
 import {
   FileCard,
   type FileCardAttrs,
@@ -35,8 +44,15 @@ import {
 import { PageCreate } from "@/lib/rich-text/extensions/page-create-extension"
 import { PageMention } from "@/lib/rich-text/extensions/mention-extension"
 import { withoutHistory } from "@/lib/rich-text/collaborative-schema"
+import {
+  normalizePageMentions,
+  type NormalizedPageMentions,
+  type PageMentionsConfig,
+} from "@/lib/rich-text/page-mentions-config"
 import { getErrorMessage } from "@/lib/api"
 import { tPlain } from "@/lib/i18n/plain"
+
+export type { PageMentionsConfig }
 
 export interface GetClientEditorExtensionsOptions {
   /** Hook called when the user pastes / drops an image. */
@@ -60,27 +76,47 @@ export interface GetClientEditorExtensionsOptions {
     spaceId: string
     spaceName: string
   } | null>
+  /** Embedded whiteboards: the node with its view and how to create one (KNOW pages only). */
+  whiteboard?: {
+    node: TiptapExtensions[number]
+    create: () => Promise<string | null>
+  }
+  /**
+   * Video blocks (GROW lessons): the node with its view and, when editing, how to upload one. The
+   * editor never imports GROW; the lesson hands both in.
+   */
+  lessonVideo?: {
+    node: TiptapExtensions[number]
+    upload?: VideoUploadHandler
+  }
   /** Placeholder shown when the editor is empty. */
   placeholder?: string
   /** Extra extensions to append. */
   extra?: TiptapExtensions
   /** Collaborative editing: drops the StarterKit history, `Collaboration` has its own. */
   collaborative?: boolean
-  /** The `@` popup that links KNOW pages. Off outside KNOW (features never call each other). */
-  pageMentions?: boolean
+  /** The `@`/`[[` popup that links KNOW pages. Pass `false` when KNOW is off; pass options to customize. */
+  pageMentions?: PageMentionsConfig
 }
 
 export function getClientEditorExtensions(
   opts: GetClientEditorExtensionsOptions = {}
 ): TiptapExtensions {
+  const pm = normalizePageMentions(opts.pageMentions)
   return [
-    ...schemaWithViews(opts),
+    ...schemaWithViews(opts, pm),
+    Typography,
+    DragFeedback,
     Placeholder.configure({
       placeholder: opts.placeholder ?? tPlain("editor.placeholder"),
     }),
     SlashCommand.configure({
       onFileUpload: opts.onFileUpload,
       onImageUpload: opts.onImageUpload,
+      canCreatePage: pm.enabled && !!opts.onCreatePage,
+      pageMentions: pm.enabled,
+      onCreateWhiteboard: opts.whiteboard?.create,
+      onUploadVideo: opts.lessonVideo?.upload,
     }),
     ...(opts.onCreatePage
       ? [
@@ -121,23 +157,77 @@ export function getClientEditorExtensions(
  * for their extended versions by name, so every name appears once.
  */
 function schemaWithViews(
-  opts: GetClientEditorExtensionsOptions
+  opts: GetClientEditorExtensionsOptions,
+  pm: NormalizedPageMentions
 ): TiptapExtensions {
   const schema = opts.collaborative
     ? withoutHistory(schemaExtensions)
     : schemaExtensions
-  return schema.map((ext) => {
+  return schema.flatMap((ext) => {
     switch (ext.name) {
+      case "starterKit":
+        return [
+          ext.configure({
+            codeBlock: false,
+            dropcursor: {
+              width: 3,
+              color: "var(--primary)",
+              class: "editor-dropcursor",
+            },
+            link: {
+              protocols: ["http", "https", "mailto"],
+              autolink: true,
+              linkOnPaste: true,
+              openOnClick: false,
+            },
+          }),
+          CodeBlockWithHighlight,
+        ]
+      case "callout":
+        return [CalloutWithView]
+      case "details":
+        return [
+          ext.configure({
+            renderToggleButton: ({
+              element,
+              isOpen,
+            }: {
+              element: HTMLButtonElement
+              isOpen: boolean
+            }) => {
+              element.setAttribute("aria-expanded", String(isOpen))
+              element.setAttribute(
+                "aria-label",
+                isOpen
+                  ? tPlain("editor.toggleCollapse")
+                  : tPlain("editor.toggleExpand")
+              )
+            },
+          }),
+        ]
       case "image":
-        return ImageUpload.configure({ onUpload: opts.onImageUpload })
+        return [ImageUpload.configure({ onUpload: opts.onImageUpload })]
       case "fileCard":
-        return opts.onFileUpload
-          ? fileCardWithUpload(opts.onFileUpload)
-          : FileCard
+        return [
+          opts.onFileUpload ? fileCardWithUpload(opts.onFileUpload) : FileCard,
+        ]
+      case "embed":
+        return [EmbedWithView]
+      case "whiteboard":
+        return [opts.whiteboard?.node ?? ext]
+      case "video":
+        return [opts.lessonVideo?.node ?? ext]
       case "pageMention":
-        return opts.pageMentions === false ? ext : PageMention
+        return [
+          PageMention.configure({
+            enabled: pm.enabled,
+            publishedOnly: pm.publishedOnly,
+            openInNewTab: pm.openInNewTab,
+            onCreatePage: pm.enabled ? opts.onCreatePage : undefined,
+          }),
+        ]
       default:
-        return ext
+        return [ext]
     }
   })
 }

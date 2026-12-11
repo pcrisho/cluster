@@ -60,6 +60,7 @@ export class DirectoryService {
         id: userId,
         organizationId: orgId,
         isActive: true,
+        learnerAccountId: null,
         ...(userId !== viewer.id ? this.partition.peopleFilter(scope) : {}),
       },
       select: {

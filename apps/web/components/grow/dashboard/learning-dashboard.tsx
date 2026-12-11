@@ -22,6 +22,7 @@ import {
   canViewReports,
   growApi,
   type ComplianceDashboard,
+  type ReportAudience,
 } from "@/lib/grow-api"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -43,7 +44,12 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { FilterSelect } from "@/components/grow/reports/report-filters"
+import {
+  audienceParam,
+  AudienceSelect,
+  FilterSelect,
+  scopePatch,
+} from "@/components/grow/reports/report-filters"
 import { ReportStatus } from "@/components/grow/reports/report-status"
 import {
   CompletionByAreaChart,
@@ -56,6 +62,7 @@ type Filters = {
   courseId?: string
   orgNodeId?: string
   scope?: "assigned" | "all"
+  audience?: ReportAudience
 }
 
 /** The report as figures and charts: same people, same scope, same course and area filters. */
@@ -71,6 +78,7 @@ export function LearningDashboard() {
       courseId: searchParams.get("courseId") ?? undefined,
       orgNodeId: searchParams.get("orgNodeId") ?? undefined,
       scope: searchParams.get("scope") === "all" ? "all" : undefined,
+      audience: audienceParam(new URLSearchParams(searchParams.toString())),
     }),
     [searchParams]
   )
@@ -89,6 +97,7 @@ export function LearningDashboard() {
           courseId: filters.courseId ? [filters.courseId] : undefined,
           orgNodeId: filters.orgNodeId ? [filters.orgNodeId] : undefined,
           scope: filters.scope,
+          audience: filters.audience,
         })
       )
       setError(null)
@@ -138,7 +147,12 @@ export function LearningDashboard() {
     <div className="flex flex-col gap-6">
       {data && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="grid flex-1 gap-3 sm:grid-cols-2 lg:max-w-xl">
+          <div
+            className={cn(
+              "grid flex-1 gap-3 sm:grid-cols-2 lg:max-w-xl",
+              data.filters.audiences.length > 0 && "sm:grid-cols-3 lg:max-w-3xl"
+            )}
+          >
             <FilterSelect
               id="dashboard-course"
               label={t("course")}
@@ -158,14 +172,19 @@ export function LearningDashboard() {
               options={data.filters.areas}
               onChange={(orgNodeId) => update({ orgNodeId })}
             />
+            {data.filters.audiences.length > 0 && (
+              <AudienceSelect
+                id="dashboard-audience"
+                value={filters.audience}
+                onChange={update}
+              />
+            )}
           </div>
           <Field orientation="horizontal" className="w-fit sm:pb-1.5">
             <Switch
               id="dashboard-scope"
               checked={filters.scope === "all"}
-              onCheckedChange={(on) =>
-                update({ scope: on ? "all" : undefined })
-              }
+              onCheckedChange={(on) => update(scopePatch(on, filters))}
             />
             <FieldLabel htmlFor="dashboard-scope">
               {t("includeArchivedVoluntary")}
@@ -199,7 +218,7 @@ export function LearningDashboard() {
             </EmptyMedia>
             <EmptyTitle>{t("emptyTitle")}</EmptyTitle>
             <EmptyDescription>
-              {filters.courseId || filters.orgNodeId
+              {filters.courseId || filters.orgNodeId || filters.audience
                 ? t("emptyDescriptionFiltered")
                 : t("emptyDescription")}
             </EmptyDescription>

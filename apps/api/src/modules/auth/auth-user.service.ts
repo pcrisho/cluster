@@ -3,6 +3,7 @@ import { SystemPrismaService } from "../../prisma/system-prisma.service";
 import {
   effectiveModules,
   loadInstanceSettings,
+  principalScope,
 } from "../../common/instance-settings";
 import { effectiveLocale } from "../../common/locale";
 import { sessionEnded } from "./session-limits";
@@ -34,6 +35,7 @@ export class AuthUserService {
             select: { isActive: true, enabledModules: true, locale: true },
           },
           capabilities: { select: { capability: true } },
+          learnerAccount: { select: { blockedAt: true } },
           authSessions: {
             where: { id: sessionId ?? "" },
             select: {
@@ -66,6 +68,13 @@ export class AuthUserService {
         message: "Account is deactivated",
       });
     }
+    // A blocked learner account (superadmin) ends every member row's access, like a deactivated person.
+    if (user.learnerAccount?.blockedAt) {
+      throw new UnauthorizedException({
+        code: "ACCOUNT_INACTIVE",
+        message: "Account is deactivated",
+      });
+    }
     if (!user.organization.isActive) {
       throw new UnauthorizedException({
         code: "ORG_SUSPENDED",
@@ -73,17 +82,22 @@ export class AuthUserService {
       });
     }
 
+    const isExternal = user.learnerAccount !== null;
     return {
       id: user.id,
       email: user.email,
       role: user.role,
       orgId: user.organizationId,
       isSuperAdmin: user.isSuperAdmin,
-      modules: effectiveModules(
-        settings.availableModules,
-        user.organization.enabledModules,
+      ...principalScope(
+        isExternal,
+        effectiveModules(
+          settings.availableModules,
+          user.organization.enabledModules,
+        ),
+        user.capabilities.map((c) => c.capability),
       ),
-      capabilities: user.capabilities.map((c) => c.capability),
+      isExternal,
       locale: effectiveLocale(
         user.locale,
         user.organization.locale,

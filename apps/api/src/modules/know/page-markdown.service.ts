@@ -14,6 +14,7 @@ import { assertPageContent } from "./know-validation";
 import { pageDocumentName } from "./page-collab.provider";
 import { PagesService } from "./pages.service";
 import { SpaceAccessService } from "./space-access.service";
+import { assertDocumentPage } from "./whiteboard-pages";
 
 @Injectable()
 export class PageMarkdownService {
@@ -55,6 +56,12 @@ export class PageMarkdownService {
   async export(user: AuthenticatedUser, pageId: string) {
     await this.access.requirePage(user, pageId, "READ");
     const select = { title: true, content: true, ydocRevision: true };
+    assertDocumentPage(
+      await this.prisma.page.findUniqueOrThrow({
+        where: { id: pageId },
+        select: { kind: true },
+      }),
+    );
     let page = await this.prisma.page.findUniqueOrThrow({
       where: { id: pageId },
       select,

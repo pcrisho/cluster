@@ -10,6 +10,9 @@ import {
 } from "lucide-react"
 
 import { knowApi, type SearchResult } from "@/lib/know-api"
+import { documentsApi } from "@/lib/documents/api"
+import type { FileSearchResult } from "@/lib/documents/types"
+import { DocumentIcon, fileHref } from "@/lib/documents/utils"
 import { visibleNavGroups, type NavRoute } from "@/lib/navigation"
 import { useAuth } from "@/lib/auth-context"
 import { onOpenCommandMenu } from "@/lib/command-menu"
@@ -42,6 +45,7 @@ export function GlobalCommandMenu() {
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
   const [results, setResults] = React.useState<SearchResult[]>([])
+  const [fileResults, setFileResults] = React.useState<FileSearchResult[]>([])
   const [isSearching, setIsSearching] = React.useState(false)
   const [searchError, setSearchError] = React.useState(false)
   const [recent, setRecent] = React.useState<RecentPage[]>([])
@@ -80,6 +84,7 @@ export function GlobalCommandMenu() {
       queueMicrotask(() => {
         setQuery("")
         setResults([])
+        setFileResults([])
         setIsSearching(false)
         setSearchError(false)
       })
@@ -88,6 +93,7 @@ export function GlobalCommandMenu() {
     if (!trimmed) {
       queueMicrotask(() => {
         setResults([])
+        setFileResults([])
         setSearchError(false)
       })
       return
@@ -99,14 +105,20 @@ export function GlobalCommandMenu() {
     })
     const timer = setTimeout(async () => {
       try {
-        const res = await knowApi.search(trimmed)
+        const [res, files] = await Promise.all([
+          knowApi.search(trimmed),
+          // Files are a bonus: their search failing leaves the pages.
+          documentsApi.search(trimmed).catch(() => ({ data: [] })),
+        ])
         if (requestIdRef.current === currentRequest) {
           setResults(res.data)
+          setFileResults(files.data)
           setIsSearching(false)
         }
       } catch {
         if (requestIdRef.current === currentRequest) {
           setResults([])
+          setFileResults([])
           setSearchError(true)
           setIsSearching(false)
         }
@@ -123,9 +135,12 @@ export function GlobalCommandMenu() {
       spaceName: result.space.name,
     })
     setOpen(false)
-    router.push(
-      `/know/spaces/${result.space.id}/${result.id}`
-    )
+    router.push(`/know/spaces/${result.space.id}/${result.id}`)
+  }
+
+  const handleSelectFile = (file: FileSearchResult) => {
+    setOpen(false)
+    router.push(fileHref(file))
   }
 
   const handleSelectRecent = (page: RecentPage) => {
@@ -163,25 +178,51 @@ export function GlobalCommandMenu() {
                 </CommandGroup>
               ) : searchError ? (
                 <CommandEmpty>{t("unavailable")}</CommandEmpty>
-              ) : results.length === 0 ? (
-                <CommandEmpty>{t("noResults", { query: trimmed })}</CommandEmpty>
+              ) : results.length === 0 && fileResults.length === 0 ? (
+                <CommandEmpty>
+                  {t("noResults", { query: trimmed })}
+                </CommandEmpty>
               ) : (
-                <CommandGroup heading={t("pages")}>
-                  {results.map((result) => (
-                    <CommandItem
-                      key={result.id}
-                      value={`${result.title} ${result.space.name}`}
-                      onSelect={() => handleSelectResult(result)}
-                    >
-                      <FileTextIcon />
-                      <span className="truncate">{result.title}</span>
-                      <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-                        {result.space.name}
-                        <CornerDownLeftIcon className="size-3 opacity-0 group-data-[selected=true]/command-item:opacity-100" />
-                      </span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
+                <>
+                  {results.length > 0 && (
+                    <CommandGroup heading={t("pages")}>
+                      {results.map((result) => (
+                        <CommandItem
+                          key={result.id}
+                          value={`${result.title} ${result.space.name}`}
+                          onSelect={() => handleSelectResult(result)}
+                        >
+                          <FileTextIcon />
+                          <span className="truncate">{result.title}</span>
+                          <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+                            {result.space.name}
+                            <CornerDownLeftIcon className="size-3 opacity-0 group-data-[selected=true]/command-item:opacity-100" />
+                          </span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  )}
+                  {fileResults.length > 0 && (
+                    <CommandGroup heading={t("files")}>
+                      {fileResults.map((file) => (
+                        <CommandItem
+                          key={file.id}
+                          value={`file-${file.id}`}
+                          onSelect={() => handleSelectFile(file)}
+                        >
+                          <DocumentIcon mimetype={file.mimetype} />
+                          <span className="truncate">{file.name}</span>
+                          <span className="ml-auto flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                            <span className="truncate">
+                              {file.pageTitle ?? file.spaceName}
+                            </span>
+                            <CornerDownLeftIcon className="size-3 shrink-0 opacity-0 group-data-[selected=true]/command-item:opacity-100" />
+                          </span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  )}
+                </>
               )}
             </>
           ) : (
@@ -224,7 +265,7 @@ export function GlobalCommandMenu() {
                         >
                           <Icon />
                           <span className="truncate">{tNav(item.label)}</span>
-                            <CornerDownLeftIcon className="ml-auto size-3 shrink-0 opacity-0 group-data-[selected=true]/command-item:opacity-100" />
+                          <CornerDownLeftIcon className="ml-auto size-3 shrink-0 opacity-0 group-data-[selected=true]/command-item:opacity-100" />
                         </CommandItem>
                       )
                     })}

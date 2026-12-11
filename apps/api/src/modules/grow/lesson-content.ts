@@ -1,6 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import {
   assertValidDoc,
+  collectVideoKeys,
   DOCUMENT_MAX_BYTES,
   InvalidDocError,
 } from "@cluster/editor-schema";
@@ -12,10 +13,10 @@ export interface LessonFile {
   size: number;
 }
 
-/** A lesson is rich text, an uploaded video, an embedded video link or a list of files. */
+/** A lesson is rich text, an uploaded video (with optional text under it), an embedded video link or a list of files. */
 export type LessonContent =
   | { kind: "text"; doc: unknown }
-  | { kind: "video"; video: LessonFile }
+  | { kind: "video"; video: LessonFile; doc?: unknown }
   | { kind: "link"; url: string }
   | { kind: "files"; files: LessonFile[] };
 
@@ -27,15 +28,21 @@ export function videoKeyOf(content: unknown): string | null {
     : null;
 }
 
-/** Storage keys of every uploaded file or video held by a lesson's content. */
+/** Storage keys of every uploaded file or video held by a lesson's content, the videos in its text included. */
 export function lessonFileKeysOf(content: unknown): string[] {
+  const value = content as {
+    kind?: unknown;
+    doc?: unknown;
+    files?: { key?: unknown }[];
+  } | null;
+  const keys: string[] = [];
   const video = videoKeyOf(content);
-  if (video) return [video];
-  const value = content as Partial<Extract<LessonContent, { kind: "files" }>>;
-  if (value?.kind !== "files" || !Array.isArray(value.files)) return [];
-  const keys = value.files
-    .map((file) => file?.key)
-    .filter((key): key is string => typeof key === "string");
+  if (video) keys.push(video);
+  if (value?.kind === "files" && Array.isArray(value.files))
+    for (const file of value.files)
+      if (typeof file?.key === "string") keys.push(file.key);
+  if (value?.kind === "text" || value?.kind === "video")
+    keys.push(...collectVideoKeys(value.doc));
   return [...new Set(keys)];
 }
 
@@ -51,12 +58,34 @@ export const EMPTY_LESSON: LessonContent = {
 };
 
 const MAX_FILES = 20;
+/** Video blocks in one lesson's text (D4, owner, 2026-12-10). */
+const MAX_TEXT_VIDEOS = 5;
 const MAX_URL = 2000;
 const MAX_NAME = 255;
 
 /** Where a course's uploaded files live; draft deletion removes the whole prefix. */
 export function courseFilePrefix(orgId: string, courseId: string): string {
   return `organizations/${orgId}/grow/${courseId}/`;
+}
+
+/** A lesson's rich text: the shared schema, keys of this organization, videos of this course only. */
+function assertLessonDoc(
+  doc: unknown,
+  scope: { orgId: string; courseId: string },
+): void {
+  try {
+    assertValidDoc(doc, {
+      orgId: scope.orgId,
+      videos: {
+        prefix: courseFilePrefix(scope.orgId, scope.courseId),
+        max: MAX_TEXT_VIDEOS,
+      },
+    });
+  } catch (error) {
+    if (error instanceof InvalidDocError)
+      throw new BadRequestException(`Lesson text: ${error.message}`);
+    throw error;
+  }
 }
 
 /**
@@ -76,13 +105,7 @@ export function parseLessonContent(
   } | null;
   switch (value?.kind) {
     case "text":
-      try {
-        assertValidDoc(value.doc, { orgId: scope.orgId });
-      } catch (error) {
-        if (error instanceof InvalidDocError)
-          throw new BadRequestException(`Lesson text: ${error.message}`);
-        throw error;
-      }
+      assertLessonDoc(value.doc, scope);
       return { kind: "text", doc: value.doc };
     case "video": {
       const current = scope.current as Extract<
@@ -94,7 +117,10 @@ export function parseLessonContent(
         throw new BadRequestException(
           "Upload the video to the lesson; it cannot point at another file",
         );
-      return { kind: "video", video: current.video };
+      if (value.doc === undefined || value.doc === null)
+        return { kind: "video", video: current.video };
+      assertLessonDoc(value.doc, scope);
+      return { kind: "video", video: current.video, doc: value.doc };
     }
     case "link": {
       if (

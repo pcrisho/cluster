@@ -447,10 +447,50 @@ describe("GROW certificates e2e", () => {
       organizationName: cert.organizationName,
       issuedOn: cert.issuedOn,
       code: cert.code,
+      organizationLogoUrl: null,
     });
     await verify(cert.code.replace(/-/g, "")).expect(200);
     await verify("ZZZZ-ZZZZ-ZZZZ").expect(404);
     await verify("not-a-code").expect(404);
+  });
+
+  it("verification shows the organization's public logo only while both public-course switches are on", async () => {
+    const c = await course({ title: "Ladder safety" }, ["only"]);
+    await complete(learner, c.id, c.steps.only).expect(200);
+    const cert = (await mine(learner)).find((x) => x.courseId === c.id)!;
+    const logoOf = async () =>
+      (await verify(cert.code).expect(200)).body.organizationLogoUrl;
+    const setInstance = (publicCoursesAllowed: boolean) =>
+      prisma.instanceSettings.update({
+        where: { id: 1 },
+        data: { publicCoursesAllowed },
+      });
+    await prisma.organization.update({
+      where: { id: admin.orgId },
+      data: {
+        logoUrl: `organizations/${admin.orgId}/uploads/logo.png`,
+        publicCoursesEnabled: true,
+      },
+    });
+    try {
+      // The organization's switch alone is not enough.
+      expect(await logoOf()).toBeNull();
+      await setInstance(true);
+      expect(await logoOf()).toMatch(
+        new RegExp(`/public/organizations/${admin.orgId}/logo$`),
+      );
+      await prisma.organization.update({
+        where: { id: admin.orgId },
+        data: { logoUrl: null },
+      });
+      expect(await logoOf()).toBeNull();
+    } finally {
+      await setInstance(false);
+      await prisma.organization.update({
+        where: { id: admin.orgId },
+        data: { logoUrl: null, publicCoursesEnabled: false },
+      });
+    }
   });
 
   it("verification is rate limited per client", async () => {

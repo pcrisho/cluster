@@ -51,6 +51,12 @@ export class PagesController {
     return this.pages.get(user, id);
   }
 
+  @Throttle({ default: { limit: 600, ttl: 60000 } })
+  @Get("pages/:id/backlinks")
+  backlinks(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.pages.backlinks(user, id);
+  }
+
   @Throttle({ default: { limit: 60, ttl: 60000 } })
   @Patch("pages/:id")
   @HttpCode(HttpStatus.OK)

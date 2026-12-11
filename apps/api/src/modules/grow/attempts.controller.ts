@@ -13,6 +13,7 @@ import { Throttle } from "@nestjs/throttler";
 import { ModuleKey } from "@prisma/client";
 import {
   Actor,
+  AllowExternal,
   CurrentUser,
   RequireModule,
   type ActorContext,
@@ -31,6 +32,7 @@ export class AttemptsController {
     private readonly reviews: QuizReviewsService,
   ) {}
 
+  @AllowExternal()
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   @Post("courses/:id/steps/:stepId/attempts")
   start(
@@ -41,6 +43,7 @@ export class AttemptsController {
     return this.attempts.start(user, id, stepId);
   }
 
+  @AllowExternal()
   @Throttle({ default: { limit: 600, ttl: 60000 } })
   @Get("attempts/:id")
   get(
@@ -50,6 +53,7 @@ export class AttemptsController {
     return this.attempts.get(user, id);
   }
 
+  @AllowExternal()
   @Throttle({ default: { limit: 30, ttl: 60000 } })
   @Post("attempts/:id/submit")
   @HttpCode(HttpStatus.OK)

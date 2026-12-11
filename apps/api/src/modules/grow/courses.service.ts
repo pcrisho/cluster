@@ -125,7 +125,8 @@ export class CoursesService {
     const icon = dto.icon ?? "graduation";
     assertIconFields(iconType, icon, dto.emoji);
     // Under isolation a course is for its own main node unless the manager says otherwise (node-partitions rule 5).
-    const restricted = dto.restricted ?? (await this.partition.isolated(user.orgId));
+    const restricted =
+      dto.restricted ?? (await this.partition.isolated(user.orgId));
     const course = await this.prisma.$transaction(async (tx) => {
       const created = await tx.course.create({
         data: {
@@ -181,12 +182,24 @@ export class CoursesService {
       "iconType",
       "emoji",
       "restricted",
+      "public",
       "sequential",
       "issuesCertificate",
     ] as const) {
       if (dto[key] !== undefined)
         (data as Record<string, unknown>)[key] = dto[key];
     }
+    // A restricted course is never public: making it restricted turns public off.
+    if (dto.restricted === true) data.public = false;
+    else if (
+      dto.public === true &&
+      course.restricted &&
+      dto.restricted !== false
+    )
+      throw new BadRequestException({
+        code: "COURSE_NOT_PUBLIC_ELIGIBLE",
+        message: "A restricted course cannot be public",
+      });
     const updated = await this.prisma.$transaction(async (tx) => {
       const row = await tx.course.update({ where: { id: courseId }, data });
       const changes = diff(
@@ -226,7 +239,7 @@ export class CoursesService {
     );
     // Assigned while it was a draft: people hear about it now. Restoring an archived course notifies nobody.
     if (!course.publishedAt)
-      await this.assignments.notifyOnFirstPublish(course);
+      await this.assignments.notifyOnFirstPublish("course", course);
     return published;
   }
 
@@ -291,7 +304,7 @@ export class CoursesService {
       ...new Set(
         lessons.flatMap((s) => {
           const content = s.content as unknown as LessonContent;
-          return content.kind === "text"
+          return content.kind === "text" || content.kind === "video"
             ? [...collectImageKeys(content.doc)]
             : [];
         }),

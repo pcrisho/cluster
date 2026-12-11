@@ -88,6 +88,12 @@ model Organization {
   memberProfileEditing Boolean @default(true)
   // Main nodes isolate their people, structure and access (docs/specs/org/node-partitions); effective only with InstanceSettings.nodeIsolationAllowed.
   isolateRootNodes     Boolean @default(false)
+  // KNOW page comments (docs/specs/know/page-comments); effective only with InstanceSettings.knowCommentsAllowed.
+  knowCommentsEnabled  Boolean @default(true)
+  // Public courses (docs/specs/grow/public-courses); effective only with InstanceSettings.publicCoursesAllowed.
+  publicCoursesEnabled Boolean @default(false)
+  // Pauses the sign-up of new external learners; existing ones keep learning.
+  externalSignupPaused Boolean @default(false)
 
   celebrationsEnabled Boolean @default(true)
   showBirthdays       Boolean @default(true)
@@ -101,6 +107,7 @@ model Organization {
   posts     Post[]
   spaces    Space[]
   courses   Course[]
+  learningPaths LearningPath[]
   tags      Tag[]
   orgNodes  OrgNode[]
   positions Position[]
@@ -141,18 +148,26 @@ model User {
   auditLogs         AuditLog[]
   posts             Post[]
   postLikes         PostLike[]
-  comments          PostComment[]
+  comments             PostComment[]
+  postCommentReactions PostCommentReaction[]
   reactionsGiven    CelebrationReaction[] @relation("reactedBy")
   reactionsReceived CelebrationReaction[] @relation("reactedTo")
-  authoredPages     Page[]                @relation("PageAuthor")
-  editedPages       Page[]                @relation("PageLastEditor")
-  pageVersions      PageVersion[]
+  authoredPages        Page[]                @relation("PageAuthor")
+  editedPages          Page[]                @relation("PageLastEditor")
+  createdWhiteboards   Whiteboard[]          @relation("WhiteboardCreator")
+  editedWhiteboards    Whiteboard[]          @relation("WhiteboardLastEditor")
+  whiteboardAssets     WhiteboardAsset[]     @relation("WhiteboardAssetCreator")
+  pageVersions         PageVersion[]
+  pageComments         PageComment[]         @relation("PageCommentAuthor")
+  resolvedPageComments PageComment[]         @relation("PageCommentResolver")
+  pageCommentReactions PageCommentReaction[]
   notifications     Notification[]
   documents         Document[]
   documentVersions  DocumentVersion[]
   managedOrgNodes   OrgNode[]             @relation("OrgNodeManager")
   capabilities      UserCapability[]
   spaceAccess       SpaceAccess[]
+  pageAccess        PageAccess[]
   courseAssignments CourseAssignment[]
   postAudience      PostAudience[]
   enrollments       Enrollment[]
@@ -164,7 +179,14 @@ model User {
   mfaRecoveryCodes  MfaRecoveryCode[]
   authChallenges    AuthChallenge[]
 
+  // External learner (docs/specs/grow/public-courses): the instance-level account this member row belongs to.
+  learnerAccountId String?
+  learnerAccount   LearnerAccount? @relation(fields: [learnerAccountId], references: [id], onDelete: Restrict)
+  // Copy of LearnerAccount.email, inside the tenant row so each organization sees only its own externals' addresses.
+  externalEmail    String?
+
   @@unique([organizationId, orgColaboratorId])
+  @@unique([learnerAccountId, organizationId])
 }
 
 // ─── Org Chart & Positions (H2) ───────────────────────
@@ -185,6 +207,7 @@ model OrgNode {
   profiles          UserProfile[]
   positions         Position[]
   spaceAccess       SpaceAccess[]
+  pageAccess        PageAccess[]
   courseAssignments CourseAssignment[]
   postAudience      PostAudience[]
   createdAt         DateTime           @default(now())
@@ -213,6 +236,7 @@ model Position {
   orgNode           OrgNode?           @relation(fields: [orgNodeId], references: [id], onDelete: SetNull)
   profiles          UserProfile[]
   spaceAccess       SpaceAccess[]
+  pageAccess        PageAccess[]
   courseAssignments CourseAssignment[]
   postAudience      PostAudience[]
   createdById       String
@@ -277,6 +301,7 @@ model Post {
   isPinned        Boolean      @default(false)
   pinnedExpiresAt DateTime?
   restricted      Boolean      @default(false)
+  commentsEnabled Boolean      @default(true)
   title           String?
   body            String
   excerpt         String?
@@ -331,17 +356,39 @@ model PostLike {
 }
 
 model PostComment {
-  id        String   @id @default(uuid())
-  organizationId String @default(dbgenerated("app_org_id()"))
-  body      String
-  postId    String
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  authorId  String
-  author    User     @relation(fields: [authorId], references: [id])
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(uuid())
+  organizationId String   @default(dbgenerated("app_org_id()"))
+  body           String
+  postId         String
+  post           Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parentId       String?
+  parent         PostComment?  @relation("PostCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies        PostComment[] @relation("PostCommentReplies")
+  authorId       String
+  author         User     @relation(fields: [authorId], references: [id])
+  editedAt       DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  reactions PostCommentReaction[]
 
   @@index([postId, createdAt])
+  @@index([postId, parentId, createdAt])
+  @@index([parentId, createdAt])
+}
+
+model PostCommentReaction {
+  id             String      @id @default(uuid())
+  organizationId String      @default(dbgenerated("app_org_id()"))
+  commentId      String
+  comment        PostComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji          String      @db.VarChar(16)
+  createdAt      DateTime    @default(now())
+
+  @@unique([commentId, userId, emoji])
+  @@index([commentId])
 }
 
 // ─── Audit Log ────────────────────────────────────────
@@ -393,6 +440,7 @@ model Space {
   ydocRevision       Int           @default(0)
   // When true only ADMIN and the people in `access` can read the space; otherwise everyone in the organization can.
   restricted         Boolean       @default(false)
+  commentsEnabled    Boolean       @default(true)
   organizationId     String
   organization       Organization  @relation(fields: [organizationId], references: [id])
   createdBy          String
@@ -438,6 +486,10 @@ model Page {
   content        Json          @default("{\"type\":\"doc\",\"content\":[{\"type\":\"paragraph\"}]}")
   // Plain text of `content`, kept in sync on every write; what search matches against.
   searchText     String        @default("")
+  // DOCUMENT: TipTap body; WHITEBOARD: its standalone Whiteboard holds the content.
+  kind           PageKind      @default(DOCUMENT)
+  // IDs of pages referenced by `pageMention` nodes in `content`, kept in sync on every write.
+  linkedPageIds  String[]      @default([])
   status         PageStatus    @default(PUBLISHED)
   order          Int           @default(0)
   spaceId        String
@@ -456,16 +508,104 @@ model Page {
   ydocRevision   Int           @default(0)
   lastEditedById String?
   lastEditedBy   User?         @relation("PageLastEditor", fields: [lastEditedById], references: [id], onDelete: SetNull)
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  publishedAt    DateTime?
-  versions       PageVersion[]
-  tags           PageTag[]
-  documents      Document[]
+  // When true only ADMIN, space MANAGERs and principals in `access` (who also satisfy space + ancestors) can read the page and its subtree.
+  restricted      Boolean       @default(false)
+  commentsEnabled Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  publishedAt     DateTime?
+  versions        PageVersion[]
+  tags            PageTag[]
+  documents       Document[]
+  access          PageAccess[]
+  comments        PageComment[]
+  whiteboards     Whiteboard[]
 
   @@index([spaceId, parentId])
   @@index([spaceId, order])
+  @@index([spaceId, restricted])
+  @@index([linkedPageIds], type: Gin)
   @@map("pages")
+}
+
+enum PageKind {
+  DOCUMENT
+  WHITEBOARD
+}
+
+// An Excalidraw scene: the content of a WHITEBOARD page (isStandalone) or a block embedded in a DOCUMENT page.
+// Storage objects live under organizations/<org>/whiteboards/<id>/ (no pageId: moving a page moves nothing).
+model Whiteboard {
+  id              String            @id @default(uuid())
+  organizationId  String            @default(dbgenerated("app_org_id()"))
+  pageId          String
+  page            Page              @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  // At most one per page (partial unique index whiteboards_one_standalone_per_page, raw SQL).
+  isStandalone    Boolean           @default(false)
+  title           String            @default("")
+  // Validated scene without dataURLs (assertValidWhiteboardScene); derived from ydoc while editing.
+  scene           Json              @default("{\"schemaVersion\":1,\"elements\":[],\"files\":{}}")
+  searchText      String            @default("")
+  previewLightKey String?
+  previewDarkKey  String?
+  previewRevision Int               @default(0)
+  // Omitted from every query by default (PrismaService); ask for it with `omit: { ydoc: false }`.
+  ydoc            Bytes?
+  ydocRevision    Int               @default(0)
+  createdById     String
+  createdBy       User              @relation("WhiteboardCreator", fields: [createdById], references: [id])
+  lastEditedById  String?
+  lastEditedBy    User?             @relation("WhiteboardLastEditor", fields: [lastEditedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  assets          WhiteboardAsset[]
+
+  @@index([pageId])
+  @@map("whiteboards")
+}
+
+model WhiteboardAsset {
+  id             String     @id @default(uuid())
+  organizationId String     @default(dbgenerated("app_org_id()"))
+  whiteboardId   String
+  whiteboard     Whiteboard @relation(fields: [whiteboardId], references: [id], onDelete: Cascade)
+  // Excalidraw's file id (client-generated), unique per whiteboard.
+  fileId         String
+  mimetype       String
+  size           Int
+  key            String
+  createdById    String
+  createdBy      User       @relation("WhiteboardAssetCreator", fields: [createdById], references: [id])
+  createdAt      DateTime   @default(now())
+
+  @@unique([whiteboardId, fileId])
+  @@map("whiteboard_assets")
+}
+
+// Who may read or edit a restricted page (narrowing only). Each row points at exactly one principal.
+model PageAccess {
+  id             String     @id @default(uuid())
+  organizationId String     @default(dbgenerated("app_org_id()"))
+  pageId         String
+  page           Page       @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  role           AccessRole
+  userId         String?
+  user           User?      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orgNodeId      String?
+  orgNode        OrgNode?   @relation(fields: [orgNodeId], references: [id], onDelete: Cascade)
+  positionId     String?
+  position       Position?  @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  createdById    String
+  createdAt      DateTime   @default(now())
+
+  @@unique([pageId, userId])
+  @@unique([pageId, orgNodeId])
+  @@unique([pageId, positionId])
+  @@index([pageId])
+  @@index([userId])
+  @@index([orgNodeId])
+  @@index([positionId])
+  @@map("page_access")
 }
 
 model PageVersion {
@@ -483,6 +623,55 @@ model PageVersion {
   @@unique([pageId, version])
   @@index([pageId, createdAt(sort: Desc)])
   @@map("page_versions")
+}
+
+// Inline or page-level comment in KNOW. Root comments (`parentId = null`) represent threads;
+// replies (`parentId != null`) are one level deep.
+model PageComment {
+  id               String                @id @default(uuid())
+  organizationId   String                @default(dbgenerated("app_org_id()"))
+  pageId           String
+  page             Page                  @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  parentId         String?
+  parent           PageComment?          @relation("PageCommentThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies          PageComment[]         @relation("PageCommentThread")
+  authorId         String
+  author           User                  @relation("PageCommentAuthor", fields: [authorId], references: [id])
+  body             String
+  mentionedUserIds String[]              @default([])
+  // External inline anchor (root comments only; null = general page comment).
+  anchorQuote      String?
+  anchorPrefix     String?
+  anchorSuffix     String?
+  anchorRelStart   String?
+  anchorRelEnd     String?
+  resolvedAt       DateTime?
+  resolvedById     String?
+  resolvedBy       User?                 @relation("PageCommentResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  editedAt         DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  reactions        PageCommentReaction[]
+
+  @@index([pageId, parentId, createdAt])
+  @@index([parentId, createdAt])
+  @@index([authorId])
+  @@map("page_comments")
+}
+
+model PageCommentReaction {
+  id             String      @id @default(uuid())
+  organizationId String      @default(dbgenerated("app_org_id()"))
+  commentId      String
+  comment        PageComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji          String      @db.VarChar(16)
+  createdAt      DateTime    @default(now())
+
+  @@unique([commentId, userId, emoji])
+  @@index([commentId])
+  @@map("page_comment_reactions")
 }
 
 // ─── Documents (transversal) ──────────────────────────
@@ -614,6 +803,8 @@ model Course {
   status            CourseStatus       @default(DRAFT)
   // When true only the people an assignment reaches (and course managers) can see it.
   restricted        Boolean            @default(false)
+  // Previewable by link and open to external learners (docs/specs/grow/public-courses); never with restricted.
+  public            Boolean            @default(false)
   sequential        Boolean            @default(false)
   issuesCertificate Boolean            @default(true)
   createdById       String
@@ -626,6 +817,9 @@ model Course {
   assignments       CourseAssignment[]
   enrollments       Enrollment[]
   certificates      Certificate[]
+  pathLinks         LearningPathCourse[]
+  prerequisites     CoursePrerequisite[] @relation("CourseRequires")
+  requiredBy        CoursePrerequisite[] @relation("CourseRequiredBy")
 
   @@index([organizationId, status])
   @@map("courses")
@@ -666,12 +860,15 @@ model CourseStep {
   @@map("course_steps")
 }
 
-// Who a course is assigned to. Each row points at exactly one principal (user, area with its sub-areas, or position).
+// Who a course or a learning path is assigned to (exactly one of courseId and pathId, a CHECK in the migration).
+// Each row points at exactly one principal (user, area with its sub-areas, or position).
 model CourseAssignment {
   id          String    @id @default(uuid())
   organizationId String @default(dbgenerated("app_org_id()"))
-  courseId    String
-  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  courseId    String?
+  course      Course?   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  pathId      String?
+  path        LearningPath? @relation(fields: [pathId], references: [id], onDelete: Cascade)
   mandatory   Boolean   @default(true)
   dueAt       DateTime? @db.Date
   dueInDays   Int?
@@ -687,10 +884,61 @@ model CourseAssignment {
   @@unique([courseId, userId])
   @@unique([courseId, orgNodeId])
   @@unique([courseId, positionId])
+  @@unique([pathId, userId])
+  @@unique([pathId, orgNodeId])
+  @@unique([pathId, positionId])
   @@index([userId])
   @@index([orgNodeId])
   @@index([positionId])
   @@map("course_assignments")
+}
+
+// An ordered group of courses, assigned and followed as one unit (docs/specs/grow/learning-paths/).
+model LearningPath {
+  id             String               @id @default(uuid())
+  organizationId String
+  organization   Organization         @relation(fields: [organizationId], references: [id])
+  title          String
+  description    String?
+  status         CourseStatus         @default(DRAFT)
+  restricted     Boolean              @default(false)
+  // Each course requires every earlier one of the path (P5) while the path is published.
+  sequential     Boolean              @default(true)
+  createdById    String
+  publishedAt    DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  courses        LearningPathCourse[]
+  assignments    CourseAssignment[]
+
+  @@index([organizationId, status])
+  @@map("learning_paths")
+}
+
+model LearningPathCourse {
+  pathId         String
+  organizationId String       @default(dbgenerated("app_org_id()"))
+  path           LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  courseId       String
+  course         Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  position       Int
+
+  @@id([pathId, courseId])
+  @@index([courseId])
+  @@map("learning_path_courses")
+}
+
+// `courseId` cannot be started before `prerequisiteId` is completed (P1, P2).
+model CoursePrerequisite {
+  courseId       String
+  organizationId String @default(dbgenerated("app_org_id()"))
+  course         Course @relation("CourseRequires", fields: [courseId], references: [id], onDelete: Cascade)
+  prerequisiteId String
+  prerequisite   Course @relation("CourseRequiredBy", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, prerequisiteId])
+  @@index([prerequisiteId])
+  @@map("course_prerequisites")
 }
 
 // A learner's run through a course: created by Start or by opening a step, completed once (never reopened).
@@ -804,6 +1052,14 @@ model InstanceSettings {
   passwordBreachCheck Boolean   @default(false)
   // Master switch of node partitions (docs/specs/org/node-partitions): off = no organization may isolate its main nodes.
   nodeIsolationAllowed Boolean  @default(false)
+  // Master switch of KNOW page comments (docs/specs/know/page-comments): off = no organization may use comments.
+  knowCommentsAllowed  Boolean  @default(true)
+  // Master switch of public courses (docs/specs/grow/public-courses): off = no organization may publish one.
+  publicCoursesAllowed Boolean  @default(false)
+  // External learners may sign up (organizations can still pause theirs).
+  learnerSignupOpen    Boolean  @default(true)
+  // Most external member rows one organization may have.
+  externalCapPerOrg    Int      @default(1000)
   updatedAt         DateTime    @updatedAt
 
   @@map("instance_settings")
@@ -812,6 +1068,26 @@ model InstanceSettings {
 // ─── Authentication state (docs/specs/auth/hardening) ───────────────────────
 // Not tenant tables: no organizationId, and cluster_app has no privilege on them
 // (the migration revokes it). Only the auth services touch them, on the system client.
+
+/// External learner account (docs/specs/grow/public-courses): instance level, not tenant data,
+/// touched only by the system client. One member row (User) per organization it joined.
+model LearnerAccount {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  /// Null until the first set-password.
+  passwordHash  String?
+  passwordSetAt DateTime?
+  firstName     String
+  lastName      String
+  locale        String?
+  /// Blocked by the superadmin.
+  blockedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  members       User[]
+
+  @@map("learner_accounts")
+}
 
 /// One sign-in on one device; its id is the `sid` of the access and file tokens.
 model AuthSession {

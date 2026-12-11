@@ -1,13 +1,20 @@
 import type {
+  AccessRole,
   PageIconType,
+  PageKind,
   PageStatus,
   Prisma,
 } from "@prisma/client";
+import type { RestrictedAncestor } from "./page-access";
+import type { CommentsPolicy } from "./page-comments-policy";
 
 export interface PageRow {
   id: string;
   title: string;
   content: Prisma.JsonValue;
+  kind?: PageKind;
+  // The standalone board of a WHITEBOARD page (selected by the caller).
+  whiteboards?: { id: string }[];
   status: PageStatus;
   order: number;
   spaceId: string;
@@ -16,6 +23,12 @@ export interface PageRow {
   icon: string | null;
   emoji: string | null;
   authorId: string;
+  restricted?: boolean;
+  commentsEnabled?: boolean;
+  commentsPolicy?: CommentsPolicy;
+  inheritedRestricted?: boolean;
+  inheritedFrom?: RestrictedAncestor[];
+  myRole?: AccessRole;
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -28,7 +41,12 @@ export interface PageRow {
   } | null;
   lastEditedBy?: { id: string; firstName: string; lastName: string } | null;
   tags?: { tag: { id: string; name: string } }[];
-  _count?: { children?: number; versions?: number };
+  _count?: {
+    children?: number;
+    versions?: number;
+    comments?: number;
+    openComments?: number;
+  };
 }
 
 export function toPageDto(p: PageRow) {
@@ -36,6 +54,8 @@ export function toPageDto(p: PageRow) {
     id: p.id,
     title: p.title,
     content: p.content,
+    ...(p.kind !== undefined ? { kind: p.kind } : {}),
+    ...(p.whiteboards?.[0] ? { whiteboardId: p.whiteboards[0].id } : {}),
     status: p.status,
     order: p.order,
     spaceId: p.spaceId,
@@ -44,6 +64,20 @@ export function toPageDto(p: PageRow) {
     icon: p.icon,
     emoji: p.emoji,
     authorId: p.authorId,
+    ...(p.restricted !== undefined ? { restricted: p.restricted } : {}),
+    ...(p.commentsEnabled !== undefined
+      ? { commentsEnabled: p.commentsEnabled }
+      : {}),
+    ...(p.commentsPolicy !== undefined
+      ? { commentsPolicy: p.commentsPolicy }
+      : {}),
+    ...(p.inheritedRestricted !== undefined
+      ? { inheritedRestricted: p.inheritedRestricted }
+      : {}),
+    ...(p.inheritedFrom !== undefined
+      ? { inheritedFrom: p.inheritedFrom }
+      : {}),
+    ...(p.myRole !== undefined ? { myRole: p.myRole } : {}),
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
     publishedAt: p.publishedAt,

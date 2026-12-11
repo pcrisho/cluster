@@ -4,7 +4,7 @@ import { Fragment } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
-import { SidebarTrigger } from "@/components/ui/sidebar"
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import {
   Breadcrumb,
@@ -21,7 +21,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { NotificationBell } from "@/components/notifications/notification-bell"
+import { useNotificationsContext } from "@/components/notifications/notifications-provider"
+import { HeaderActionsSlot } from "@/lib/header-actions"
 import {
   useBreadcrumb,
   type BreadcrumbItem as Crumb,
@@ -54,6 +55,8 @@ const isSegmentKey = (segment: string): segment is SegmentKey =>
     "feed",
     "activity",
     "appearance",
+    "learners",
+    "externals",
   ].includes(segment)
 
 /** From this many crumbs on, the middle ones collapse into a dropdown. */
@@ -62,6 +65,10 @@ const MAX_VISIBLE = 4
 export function DashboardHeader() {
   const t = useTranslations("shell.breadcrumb")
   const tUi = useTranslations("ui")
+  const tn = useTranslations("notifications")
+  const { unreadCount } = useNotificationsContext()
+  // Off-canvas sidebar: the dot is the only cue; otherwise the sidebar shows the count.
+  const { isMobile } = useSidebar()
   const label = (segment: string) =>
     MODULE_NAMES[segment] ??
     (isSegmentKey(segment)
@@ -92,11 +99,27 @@ export function DashboardHeader() {
   const visible = collapsed ? [crumbs[0], ...crumbs.slice(-2)] : crumbs
 
   return (
-    <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background/80 backdrop-blur-md transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
-      <div className="flex min-w-0 items-center gap-2 px-4">
-        <SidebarTrigger className="-ml-1" />
-        <Separator orientation="vertical" className="my-auto mr-2 h-4" />
-        <Breadcrumb className="min-w-0">
+    <header className="group/header sticky top-0 z-30 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/80 backdrop-blur-md transition-[width,height] ease-linear">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-4">
+        <span className="relative -ml-1">
+          <SidebarTrigger />
+          {isMobile && unreadCount > 0 && (
+            <>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0.5 right-0.5 size-2 rounded-full bg-destructive"
+              />
+              <span className="sr-only">
+                {tn("unreadCount", { count: unreadCount })}
+              </span>
+            </>
+          )}
+        </span>
+        <Separator
+          orientation="vertical"
+          className="my-auto mr-2 h-4 max-sm:group-has-[[data-slot=header-actions]:not(:empty)]/header:hidden"
+        />
+        <Breadcrumb className="min-w-0 max-sm:group-has-[[data-slot=header-actions]:not(:empty)]/header:hidden">
           <BreadcrumbList className="flex-nowrap">
             {visible.map((item, i) => {
               const isLast = i === visible.length - 1
@@ -106,7 +129,7 @@ export function DashboardHeader() {
                   <BreadcrumbItem
                     className={cn(
                       "min-w-0",
-                      i === 0 && "shrink-0",
+                      i === 0 && "sm:shrink-0",
                       isLast && i > 0 && "max-w-[55%] shrink-0"
                     )}
                   >
@@ -160,9 +183,10 @@ export function DashboardHeader() {
           </BreadcrumbList>
         </Breadcrumb>
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-3 pr-4">
-        <NotificationBell />
-      </div>
+      <HeaderActionsSlot
+        data-slot="header-actions"
+        className="ml-auto flex shrink-0 items-center gap-1 pr-4"
+      />
     </header>
   )
 }

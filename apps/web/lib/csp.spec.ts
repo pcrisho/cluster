@@ -23,7 +23,7 @@ describe("contentSecurityPolicy", () => {
     expect(d["default-src"]).toEqual(["'self'"])
   })
 
-  it("reaches the API, its socket and collab by origin, and frames only the API and the video hosts", () => {
+  it("reaches the API, its socket and collab by origin, and frames only the API and the embed hosts", () => {
     const d = directives(contentSecurityPolicy("n", urls, false))
     expect(d["connect-src"]).toEqual([
       "'self'",
@@ -42,6 +42,8 @@ describe("contentSecurityPolicy", () => {
       "https://www.youtube-nocookie.com",
       "https://player.vimeo.com",
       "https://drive.google.com",
+      "https://www.loom.com",
+      "https://embed.figma.com",
     ])
   })
 
@@ -52,6 +54,27 @@ describe("contentSecurityPolicy", () => {
       "blob:",
       "https://api.example.com",
     ])
+  })
+
+  it("runs Excalidraw's font-subsetting workers from the app itself, and fonts only from the app", () => {
+    const d = directives(contentSecurityPolicy("n", urls, false))
+    expect(d["worker-src"]).toEqual(["'self'", "blob:"])
+    expect(d["font-src"]).toEqual(["'self'", "data:"])
+  })
+
+  it("admits Turnstile's script and frame only when a site key is set", () => {
+    const off = directives(contentSecurityPolicy("n", urls, false))
+    expect(off["frame-src"]).not.toContain("https://challenges.cloudflare.com")
+    const on = directives(
+      contentSecurityPolicy("n", { ...urls, turnstile: true }, false)
+    )
+    expect(on["script-src"]).toEqual([
+      "'nonce-n'",
+      "'strict-dynamic'",
+      "https://challenges.cloudflare.com",
+    ])
+    expect(on["frame-src"]).toContain("https://challenges.cloudflare.com")
+    expect(on["connect-src"]).toEqual(off["connect-src"])
   })
 
   it("lets the dev server evaluate and hot-reload", () => {

@@ -4,6 +4,7 @@ import {
   PasswordLinksService,
   type LinkPurpose,
 } from "./password-links.service";
+import { contactEmail } from "../../common/contact-email";
 import { MailService } from "../mail/mail.service";
 import { SystemPrismaService } from "../../prisma/system-prisma.service";
 import { loadInstanceSettings } from "../../common/instance-settings";
@@ -18,6 +19,8 @@ const MFA_RESET_TTL_SECONDS = 24 * 60 * 60;
 interface Recipient {
   id: string;
   email: string;
+  /** An external member row's real address (contactEmail). */
+  externalEmail?: string | null;
   firstName: string;
 }
 
@@ -60,7 +63,10 @@ export class InvitationService {
   }
 
   /** False, and nothing is issued, when mail is off: the ADMIN hands an access link over instead. */
-  async sendInvite(user: Recipient, organizationName: string): Promise<boolean> {
+  async sendInvite(
+    user: Recipient,
+    organizationName: string,
+  ): Promise<boolean> {
     if (!this.mail.enabled) return false;
     const link = await this.issueLink(user.id, "INVITE", INVITE_TTL_SECONDS);
     const locale = await this.localeOf(user.id);
@@ -70,7 +76,7 @@ export class InvitationService {
       link,
     };
     await this.mail.send({
-      to: user.email,
+      to: contactEmail(user),
       subject: translate(locale, "email.invite.subject", params),
       text: translate(locale, "email.invite.text", params),
       html: translate(locale, "email.invite.html", params, { html: true }),
@@ -97,7 +103,7 @@ export class InvitationService {
     const locale = await this.localeOf(user.id);
     const params = { name: user.firstName, link };
     await this.mail.send({
-      to: user.email,
+      to: contactEmail(user),
       subject: translate(locale, `email.${mail}.subject`, params),
       text: translate(locale, `email.${mail}.text`, params),
       html: translate(locale, `email.${mail}.html`, params, { html: true }),
@@ -115,21 +121,96 @@ export class InvitationService {
   }
 
   /** An initial password an ADMIN hands over; the hash is the only copy kept. */
-  issueInitialPassword(userId: string, passwordHash: string, expiresAt: Date): Promise<void> {
+  issueInitialPassword(
+    userId: string,
+    passwordHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
     return this.links.issueInitialPassword(userId, passwordHash, expiresAt);
   }
 
   /** A link an ADMIN hands over (docs/specs/auth/access-without-mail); replaces the person's previous one. */
-  issueAccessLink(userId: string, purpose: LinkPurpose, ttlSeconds: number): Promise<string> {
+  issueAccessLink(
+    userId: string,
+    purpose: LinkPurpose,
+    ttlSeconds: number,
+  ): Promise<string> {
     return this.issueLink(userId, purpose, ttlSeconds);
+  }
+
+  /**
+   * Public course sign-up (docs/specs/grow/public-courses): the link that confirms the address and sets the
+   * account's password, then opens the course.
+   */
+  async sendLearnerWelcome(
+    member: Recipient,
+    course: { id: string; title: string },
+    organizationName: string,
+  ): Promise<void> {
+    if (!this.mail.enabled) return;
+    const link = await this.issueLink(
+      member.id,
+      "INVITE",
+      INVITE_TTL_SECONDS,
+      `/grow/courses/${course.id}`,
+    );
+    await this.sendTemplate(member, "learnerWelcome", {
+      name: member.firstName,
+      course: course.title,
+      organization: organizationName,
+      link,
+    });
+  }
+
+  /**
+   * A sign-up with an address that already has an account: nothing changes, the owner of the mailbox learns how
+   * to go on (anti-enumeration, E4). A learner account signs in and joins; an employee is told to use another address.
+   */
+  async sendSignupExisting(
+    person: Recipient,
+    kind: "learner" | "employee",
+    course: { id: string; title: string },
+    organizationName: string,
+  ): Promise<void> {
+    if (!this.mail.enabled) return;
+    const link =
+      kind === "learner"
+        ? `${this.webUrl}/login?next=${encodeURIComponent(`/c/${course.id}`)}&join=${course.id}`
+        : `${this.webUrl}/login`;
+    await this.sendTemplate(
+      person,
+      kind === "learner" ? "learnerExisting" : "employeeExisting",
+      {
+        name: person.firstName,
+        course: course.title,
+        organization: organizationName,
+        link,
+      },
+    );
+  }
+
+  private async sendTemplate(
+    to: Recipient,
+    mail: "learnerWelcome" | "learnerExisting" | "employeeExisting",
+    params: Record<string, string>,
+  ) {
+    const locale = await this.localeOf(to.id);
+    await this.mail.send({
+      to: contactEmail(to),
+      subject: translate(locale, `email.${mail}.subject`, params),
+      text: translate(locale, `email.${mail}.text`, params),
+      html: translate(locale, `email.${mail}.html`, params, { html: true }),
+    });
   }
 
   private async issueLink(
     userId: string,
     purpose: LinkPurpose,
     ttlSeconds: number,
+    next?: string,
   ): Promise<string> {
     const token = await this.links.issue(userId, purpose, ttlSeconds);
-    return `${this.webUrl}/set-password?token=${token}`;
+    const after = next ? `&next=${encodeURIComponent(next)}` : "";
+    return `${this.webUrl}/set-password?token=${token}${after}`;
   }
 }

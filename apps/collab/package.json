@@ -15,15 +15,15 @@
   },
   "dependencies": {
     "@cluster/editor-schema": "workspace:*",
-    "@hocuspocus/server": "^4.7.1",
-    "@tiptap/core": "^3.32.0",
-    "@tiptap/pm": "^3.32.0",
-    "@tiptap/y-tiptap": "^3.0.7",
+    "@hocuspocus/server": "^4.9.0",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/y-tiptap": "^3.3.1",
     "dotenv": "^17.4.1",
     "yjs": "^13.6.33"
   },
   "devDependencies": {
-    "@hocuspocus/provider": "^4.7.1",
+    "@hocuspocus/provider": "^4.9.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.13.4",
     "@types/ws": "^8.18.1",

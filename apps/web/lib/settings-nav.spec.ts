@@ -27,6 +27,7 @@ describe("settingsSections", () => {
       "/settings/areas",
       "/settings/positions",
       "/settings/assignments",
+      "/settings/externals",
       "/settings/appearance",
       "/settings/activity",
     ])
@@ -39,6 +40,7 @@ describe("settingsSections", () => {
     ])
     expect(hrefs(user("COLLABORATOR", true), "instanceSection")).toEqual([
       "/settings/instance",
+      "/settings/learners",
     ])
   })
 

@@ -59,5 +59,5 @@ export function buildDirectoryWhere(orgId: string, q: DirectoryQueryDto): Prisma
   }
   if (q.roles?.length) add({ role: { in: q.roles } }, negate(q.rolesOp))
 
-  return { organizationId: orgId, isActive: true, AND: conditions }
+  return { organizationId: orgId, isActive: true, learnerAccountId: null, AND: conditions }
 }

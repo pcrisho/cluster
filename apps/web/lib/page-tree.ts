@@ -99,6 +99,29 @@ export function planDrop(
   return unchanged ? null : target
 }
 
+/**
+ * The flat list as it will be once the API has moved `id` to `target`: the page takes the new
+ * parent and sits at `index` among its siblings (the dragged page ignored), whose `order` is
+ * renumbered like the API does. Sibling order is the list order, which `buildTree` follows.
+ */
+export function applyMove(
+  pages: PageTreeNode[],
+  id: string,
+  target: MoveTarget
+): PageTreeNode[] {
+  const moved = pages.find((p) => p.id === id)
+  if (!moved) return pages
+  const rest = pages.filter((p) => p.id !== id)
+  const siblings = rest.filter((p) => p.parentId === target.parentId)
+  const at = Math.max(0, Math.min(target.index, siblings.length))
+  const ordered = [
+    ...siblings.slice(0, at),
+    { ...moved, parentId: target.parentId },
+    ...siblings.slice(at),
+  ].map((p, order) => ({ ...p, order }))
+  return [...rest.filter((p) => p.parentId !== target.parentId), ...ordered]
+}
+
 interface Located {
   siblings: TreeNode[]
   index: number

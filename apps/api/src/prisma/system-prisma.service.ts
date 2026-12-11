@@ -13,7 +13,11 @@ export class SystemPrismaService extends PrismaClient implements OnModuleDestroy
     const connectionString = process.env.DATABASE_SYSTEM_URL
     if (!connectionString) throw new Error("DATABASE_SYSTEM_URL is required (the cluster_system role's URL, see .env.example)")
     const adapter = new PrismaPg({ connectionString })
-    super({ adapter, omit: { page: { ydoc: true }, space: { ydoc: true } } })
+    super({ adapter, omit: {
+        page: { ydoc: true },
+        space: { ydoc: true },
+        whiteboard: { ydoc: true },
+      }, })
   }
 
   async onModuleDestroy() {
