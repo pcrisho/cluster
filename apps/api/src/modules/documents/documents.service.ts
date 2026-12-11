@@ -11,7 +11,12 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
 import type { AuthenticatedUser } from "../../common/decorators";
 import { audit } from "../../common/audit.helper";
-import { documentOwner, type MediaOwner } from "../know/media-owner";
+import {
+  documentOwner,
+  pageOwner,
+  spaceOwner,
+  type MediaOwner,
+} from "../know/media-owner";
 import { SpaceAccessService } from "../know/space-access.service";
 import { orgKeyPrefix } from "../storage/file-url";
 import { acceptFile } from "../storage/file-rules";
@@ -63,7 +68,6 @@ export class DocumentsService {
     const version = 1;
     const key = buildDocumentKey(
       orgId,
-      owner,
       documentId,
       version,
       accepted.extension,
@@ -133,18 +137,27 @@ export class DocumentsService {
     return toDocumentDto(created, v1);
   }
 
-  // ── List documents of a page or a space ────────────────
-
-  async listDocuments(user: AuthenticatedUser, owner: MediaOwner) {
-    await this.access.requireOwner(user, owner, "READ");
-
+  /**
+   * Every file of a space in one go: its own and its pages' (`pageId` says which), by name. Files
+   * of drafts and archived pages only for those who edit, as in the page tree.
+   */
+  async listSpaceFiles(user: AuthenticatedUser, spaceId: string) {
+    const pageWhere = await this.access.pageFilterForSpace(user, spaceId);
     const docs = await this.prisma.document.findMany({
-      where:
-        owner.kind === "page" ? { pageId: owner.id } : { spaceId: owner.id },
-      orderBy: { updatedAt: "desc" },
-      include: { currentVersion: true },
+      where: {
+        OR: [{ spaceId }, { page: pageWhere }],
+      },
+      orderBy: [{ name: "asc" }, { createdAt: "asc" }],
+      include: {
+        currentVersion: {
+          include: { author: { select: { firstName: true, lastName: true } } },
+        },
+      },
     });
-    return docs.map((d) => toDocumentDto(d, d.currentVersion));
+    return docs.map((d) => ({
+      ...toDocumentDto(d, d.currentVersion),
+      updatedBy: d.currentVersion?.author ?? null,
+    }));
   }
 
   /**
@@ -212,7 +225,6 @@ export class DocumentsService {
     const nextVersion = doc.versionsCount + 1;
     const key = buildDocumentKey(
       orgId,
-      documentOwner(doc),
       doc.id,
       nextVersion,
       accepted.extension,
@@ -318,6 +330,71 @@ export class DocumentsService {
     });
 
     return { id: updated.id, currentVersionId: updated.currentVersionId ?? "" };
+  }
+
+  // ── Move to another page or the space root ─────────────
+
+  /**
+   * Gives the document another owner in the same space: a page, or the space itself when
+   * `pageId` is null. Needs write access to both; the stored files stay where they are (their keys
+   * do not name the owner).
+   */
+  async move(
+    user: AuthenticatedUser,
+    documentId: string,
+    pageId: string | null,
+  ) {
+    const doc = await this.documentFor(user, documentId, "WRITE");
+    const spaceId =
+      doc.spaceId ??
+      (
+        await this.prisma.page.findUniqueOrThrow({
+          where: { id: doc.pageId! },
+          select: { spaceId: true },
+        })
+      ).spaceId;
+    const to = pageId ? pageOwner(pageId) : spaceOwner(spaceId);
+    // Unreadable target → 404, readable but not writable → 403, before saying where it is.
+    await this.access.requireOwner(user, to, "WRITE");
+    if (pageId) {
+      const target = await this.prisma.page.findUniqueOrThrow({
+        where: { id: pageId },
+        select: { spaceId: true },
+      });
+      if (target.spaceId !== spaceId) {
+        throw new BadRequestException({
+          code: "DOCUMENT_MOVE_OTHER_SPACE",
+          message: "A document can only move within its space",
+        });
+      }
+    }
+
+    const from = documentOwner(doc);
+    if (from.kind === to.kind && from.id === to.id) {
+      return toDocumentDto(doc, doc.currentVersion);
+    }
+
+    const ownerFields = (o: MediaOwner) => ({
+      pageId: o.kind === "page" ? o.id : null,
+      spaceId: o.kind === "space" ? o.id : null,
+    });
+    const moved = await this.prisma.document.update({
+      where: { id: doc.id },
+      data: ownerFields(to),
+      include: { currentVersion: true },
+    });
+
+    await audit(this.prisma, {
+      action: "Document.MOVE",
+      actorId: user.id,
+      organizationId: user.orgId,
+      entityType: "Document",
+      entityId: doc.id,
+      oldValues: ownerFields(from),
+      newValues: ownerFields(to),
+    });
+
+    return toDocumentDto(moved, moved.currentVersion);
   }
 
   // ── Delete ──────────────────────────────────────────────

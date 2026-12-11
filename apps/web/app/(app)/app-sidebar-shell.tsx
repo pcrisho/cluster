@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import { useAuth } from "@/lib/auth-context"
 import { BreadcrumbProvider } from "@/lib/breadcrumb-context"
+import { HeaderActionsProvider } from "@/lib/header-actions"
+import { NotificationsProvider } from "@/components/notifications/notifications-provider"
 import { AppSidebar } from "@/components/app-sidebar"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { GlobalCommandMenu } from "@/components/global-command-menu"
@@ -30,6 +32,7 @@ const PLACEHOLDER_USER: AuthUser = {
   locale: null,
   effectiveLocale: "en",
   isSuperAdmin: false,
+  isExternal: false,
   organizationId: "",
   organization: {
     id: "",
@@ -42,6 +45,7 @@ const PLACEHOLDER_USER: AuthUser = {
     themingAllowed: false,
     memberProfileEditing: true,
     isolated: false,
+    knowCommentsEnabled: true,
   },
   modules: [],
   capabilities: [],
@@ -50,6 +54,8 @@ const PLACEHOLDER_USER: AuthUser = {
   recoveryCodesLeft: null,
   mfaRequired: false,
 }
+
+const FOCUS_PATH = /^\/grow\/courses\/[^/]+\/learn(\/|$)/
 
 const ROUTE_SKELETONS: Record<string, ReactNode> = {
   "/connect/feed": <FeedSkeleton />,
@@ -99,30 +105,42 @@ export function AppSidebarShell({ children }: { children: React.ReactNode }) {
   const moduleDisabled =
     !!user && !!routeModule && !user.modules.includes(routeModule)
 
+  const body = isLoading ? (
+    skeleton
+  ) : moduleDisabled ? (
+    <PageEmpty
+      icon={<BlocksIcon className="size-6 text-muted-foreground" />}
+      className="m-6"
+      title={t("moduleDisabledTitle")}
+      description={t("moduleDisabledDescription")}
+    />
+  ) : (
+    children
+  )
+
+  // The course player is a focus mode: its own bar replaces the sidebar, header, notifications and Ctrl K.
+  if (FOCUS_PATH.test(pathname))
+    return (
+      <div className="flex min-h-svh flex-col [--header-height:3.5rem]">
+        {body}
+      </div>
+    )
+
   return (
-    <SidebarProvider>
-      <AppSidebar user={user || PLACEHOLDER_USER} />
-      {/* min-w-0: a wide table scrolls inside its box instead of pushing the page sideways. */}
-      <SidebarInset className="min-w-0">
-        <BreadcrumbProvider>
-          <DashboardHeader />
-          <div className="flex flex-1 flex-col pt-0">
-            {isLoading ? (
-              skeleton
-            ) : moduleDisabled ? (
-              <PageEmpty
-                icon={<BlocksIcon className="size-6 text-muted-foreground" />}
-                className="m-6"
-                title={t("moduleDisabledTitle")}
-                description={t("moduleDisabledDescription")}
-              />
-            ) : (
-              children
-            )}
-          </div>
-        </BreadcrumbProvider>
-      </SidebarInset>
-      <GlobalCommandMenu />
-    </SidebarProvider>
+    <NotificationsProvider>
+      <SidebarProvider>
+        <AppSidebar user={user || PLACEHOLDER_USER} />
+        {/* min-w-0: a wide table scrolls inside its box instead of pushing the page sideways. */}
+        <SidebarInset className="min-w-0">
+          <BreadcrumbProvider>
+            <HeaderActionsProvider>
+              <DashboardHeader />
+              <div className="flex flex-1 flex-col pt-0">{body}</div>
+            </HeaderActionsProvider>
+          </BreadcrumbProvider>
+        </SidebarInset>
+        {!user?.isExternal && <GlobalCommandMenu />}
+      </SidebarProvider>
+    </NotificationsProvider>
   )
 }

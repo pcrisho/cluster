@@ -4,7 +4,8 @@ import type { AddressInfo } from "net";
 import { io, type Socket } from "socket.io-client";
 import { AuthTokens } from "../modules/auth/auth-tokens";
 import { SessionService } from "../modules/auth/session.service";
-import { createActor, createTestApp } from "../test-helpers";
+import { createActor, createExternal, createTestApp } from "../test-helpers";
+import { WsGateway } from "./ws.gateway";
 
 /** The realtime socket follows the session: no live session, no socket (docs/specs/auth/hardening R-12). */
 describe("WebSocket sessions e2e", () => {
@@ -69,6 +70,24 @@ describe("WebSocket sessions e2e", () => {
       token: tokens.sign("access", { sub: userId, sid: session.id }, 15 * 60),
     };
   };
+
+  it("an external learner hears their own channel, never the organization's broadcasts", async () => {
+    const member = await createActor(app, "ws-org");
+    const external = await createExternal(app, member.orgId);
+    const [m, e] = await Promise.all([
+      connect(member.token),
+      connect(external.token),
+    ]);
+    expect([m.result, e.result]).toEqual(["connected", "connected"]);
+    const heard = { member: [] as string[], external: [] as string[] };
+    m.socket.on("ping:test", (d: string) => heard.member.push(d));
+    e.socket.on("ping:test", (d: string) => heard.external.push(d));
+    const gateway = app.get(WsGateway);
+    gateway.emitToOrg(member.orgId, "ping:test", "org");
+    gateway.emitToUser(external.id, "ping:test", "own");
+    await new Promise((r) => setTimeout(r, 300));
+    expect(heard).toEqual({ member: ["org"], external: ["own"] });
+  });
 
   it("accepts a token of a live session", async () => {
     const actor = await createActor(app, "ws-live");

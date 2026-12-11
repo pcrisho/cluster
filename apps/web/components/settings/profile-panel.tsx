@@ -4,7 +4,12 @@ import { useState, useEffect } from "react"
 import { CameraIcon, CheckIcon, Loader2Icon } from "lucide-react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
@@ -17,6 +22,7 @@ import { ImageCropperDialog } from "./image-cropper-dialog"
 import { PhoneInput } from "@/components/shared/phone-input"
 import { LanguageSelect } from "@/components/shared/language-select"
 import { adminApi } from "@/lib/admin-api"
+import { learnerApi } from "@/lib/learner-api"
 import type { Locale } from "@/lib/i18n/locales"
 import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
@@ -39,6 +45,8 @@ export function ProfilePanel({ user }: { user: AuthUser }) {
   )
   const [showCropper, setShowCropper] = useState(false)
   const { refreshUser } = useAuth()
+  // An external learner keeps names and language on their account: no photo, area, position, phone or bio.
+  const external = user.isExternal
 
   // Connect profile fields (read-only org/position, editable bio/phone)
   const [bio, setBio] = useState("")
@@ -54,6 +62,7 @@ export function ProfilePanel({ user }: { user: AuthUser }) {
       .getPublicInstance()
       .then((i) => setInstanceLocale(i.defaultLocale))
       .catch(() => {})
+    if (external) return
     orgApi.getMyProfile().then((r) => {
       if (r.data) {
         setBio(r.data.bio ?? "")
@@ -64,7 +73,7 @@ export function ProfilePanel({ user }: { user: AuthUser }) {
         setOrgNodeName(r.data.orgNode?.name ?? null)
       }
     })
-  }, [])
+  }, [external])
 
   const hasChanges =
     firstName !== user.firstName ||
@@ -76,7 +85,9 @@ export function ProfilePanel({ user }: { user: AuthUser }) {
   const initials = `${user.firstName[0]}${user.lastName[0]}`
   // The organization manages name, photo, phone and bio; ADMINs keep editing theirs (PROFILE_LOCKED).
   const locked =
-    !user.organization.memberProfileEditing && user.role !== "ADMIN"
+    !external &&
+    !user.organization.memberProfileEditing &&
+    user.role !== "ADMIN"
 
   // Profile completion checklist
   const completionItems = [
@@ -115,7 +126,13 @@ export function ProfilePanel({ user }: { user: AuthUser }) {
         locale !== user.locale
       const profileChanged = bio !== initialBio || phone !== initialPhone
 
-      if (authChanged) {
+      if (authChanged && external) {
+        await learnerApi.updateProfile({
+          firstName: firstName !== user.firstName ? firstName : undefined,
+          lastName: lastName !== user.lastName ? lastName : undefined,
+          locale: locale !== user.locale ? locale : undefined,
+        })
+      } else if (authChanged) {
         await settingsApi.updateProfile({
           firstName: firstName !== user.firstName ? firstName : undefined,
           lastName: lastName !== user.lastName ? lastName : undefined,
@@ -144,7 +161,7 @@ export function ProfilePanel({ user }: { user: AuthUser }) {
   return (
     <FieldGroup>
       {/* Profile completion banner */}
-      {!locked && !isProfileComplete && (
+      {!external && !locked && !isProfileComplete && (
         <div className="rounded-lg border border-dashed bg-muted/30 p-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium">{t("complete")}</p>
@@ -186,7 +203,7 @@ export function ProfilePanel({ user }: { user: AuthUser }) {
             <AvatarImage src={getImageUrl(avatarUrl) || undefined} />
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
-          {!locked && (
+          {!external && !locked && (
             <label
               className="absolute -right-1 -bottom-1 flex size-6 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs"
               aria-label={t("changePhoto")}
@@ -203,7 +220,9 @@ export function ProfilePanel({ user }: { user: AuthUser }) {
         </div>
         <div>
           <p className="text-sm font-medium">{user.email}</p>
-          <p className="text-xs text-muted-foreground">{tr(user.role)}</p>
+          <p className="text-xs text-muted-foreground">
+            {external ? t("learner") : tr(user.role)}
+          </p>
         </div>
       </div>
       {locked && (
@@ -267,54 +286,66 @@ export function ProfilePanel({ user }: { user: AuthUser }) {
         <FieldDescription>{tl("description")}</FieldDescription>
       </Field>
 
-      <div className="grid grid-cols-2 gap-4">
-        <Field>
-          <FieldLabel>{t("area")}</FieldLabel>
-          <div className="flex h-9 items-center rounded-md border bg-muted/30 px-3 text-sm">
-            {orgNodeName ? (
-              <Badge variant="secondary">{orgNodeName}</Badge>
-            ) : (
-              <span className="text-muted-foreground italic">{t("notAssigned")}</span>
-            )}
+      {!external && (
+        <>
+          <div className="grid grid-cols-2 gap-4">
+            <Field>
+              <FieldLabel>{t("area")}</FieldLabel>
+              <div className="flex h-9 items-center rounded-md border bg-muted/30 px-3 text-sm">
+                {orgNodeName ? (
+                  <Badge variant="secondary">{orgNodeName}</Badge>
+                ) : (
+                  <span className="text-muted-foreground italic">
+                    {t("notAssigned")}
+                  </span>
+                )}
+              </div>
+            </Field>
+            <Field>
+              <FieldLabel>{t("position")}</FieldLabel>
+              <div className="flex h-9 items-center rounded-md border bg-muted/30 px-3 text-sm">
+                {positionName ? (
+                  <Badge variant="outline">{positionName}</Badge>
+                ) : (
+                  <span className="text-muted-foreground italic">
+                    {t("notAssigned")}
+                  </span>
+                )}
+              </div>
+            </Field>
           </div>
-        </Field>
-        <Field>
-          <FieldLabel>{t("position")}</FieldLabel>
-          <div className="flex h-9 items-center rounded-md border bg-muted/30 px-3 text-sm">
-            {positionName ? (
-              <Badge variant="outline">{positionName}</Badge>
+          <p className="-mt-3 text-xs text-muted-foreground">
+            {t("assignedByAdmin")}
+          </p>
+
+          <Field>
+            <FieldLabel htmlFor="profile-phone">{t("phone")}</FieldLabel>
+            {locked ? (
+              <Input id="profile-phone" value={phone} disabled />
             ) : (
-              <span className="text-muted-foreground italic">{t("notAssigned")}</span>
+              <PhoneInput
+                id="profile-phone"
+                value={phone}
+                onChange={setPhone}
+              />
             )}
-          </div>
-        </Field>
-      </div>
-      <p className="-mt-3 text-xs text-muted-foreground">
-        {t("assignedByAdmin")}
-      </p>
+          </Field>
 
-      <Field>
-        <FieldLabel htmlFor="profile-phone">{t("phone")}</FieldLabel>
-        {locked ? (
-          <Input id="profile-phone" value={phone} disabled />
-        ) : (
-          <PhoneInput id="profile-phone" value={phone} onChange={setPhone} />
-        )}
-      </Field>
-
-      <Field>
-        <FieldLabel htmlFor="profile-bio">{t("bio")}</FieldLabel>
-        <Textarea
-          id="profile-bio"
-          value={bio}
-          onChange={(e) => setBio(e.target.value)}
-          placeholder={t("bioPlaceholder")}
-          className="resize-none"
-          maxLength={500}
-          rows={3}
-          disabled={locked}
-        />
-      </Field>
+          <Field>
+            <FieldLabel htmlFor="profile-bio">{t("bio")}</FieldLabel>
+            <Textarea
+              id="profile-bio"
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder={t("bioPlaceholder")}
+              className="resize-none"
+              maxLength={500}
+              rows={3}
+              disabled={locked}
+            />
+          </Field>
+        </>
+      )}
 
       <div className="flex justify-end">
         <Button onClick={handleSave} disabled={!hasChanges || isSaving}>

@@ -9,7 +9,9 @@ import type {
   DocumentVersionRestored,
   DocumentVersion,
   DocumentVersionCreated,
+  FileSearchResult,
   PageMentionSearchResult,
+  ResolvedPageMention,
 } from "./types"
 
 /**
@@ -48,8 +50,28 @@ export const documentsApi = {
     return res.data
   },
 
-  list: (owner: DocumentOwner) =>
-    api.get<{ success: boolean; data: DocumentListItem[] }>(ownerPath(owner)),
+  /** Every file of a space: its own (`pageId` null) and its pages'. */
+  listSpaceFiles: (spaceId: string) =>
+    api.get<{ success: boolean; data: DocumentListItem[] }>(
+      `/know/spaces/${spaceId}/files`
+    ),
+
+  /** Gives the file another page of its space, or the space root when `pageId` is null. */
+  move: (documentId: string, pageId: string | null) =>
+    api
+      .patch<
+        DocumentEnvelope<DocumentListItem>
+      >(`/know/documents/${documentId}/move`, { pageId })
+      .then((res) => res.data),
+
+  /** Files by name across what the user can read (at most 20). */
+  search: (q: string, spaceId?: string) => {
+    const params = new URLSearchParams({ q })
+    if (spaceId) params.set("spaceId", spaceId)
+    return api.get<{ success: boolean; data: FileSearchResult[] }>(
+      `/know/search/files?${params}`
+    )
+  },
 
   remove: (documentId: string) =>
     api.del<void>(`/know/documents/${documentId}`),
@@ -102,14 +124,24 @@ export const documentsApi = {
  * pages are supported there).
  */
 export const pageMentionsApi = {
-  search: (q: string, options?: { limit?: number; spaceId?: string }) => {
+  search: (
+    q: string,
+    options?: { limit?: number; spaceId?: string; publishedOnly?: boolean }
+  ) => {
     const params = new URLSearchParams()
     if (q) params.set("q", q)
     if (options?.limit) params.set("limit", String(options.limit))
     if (options?.spaceId) params.set("spaceId", options.spaceId)
+    if (options?.publishedOnly) params.set("publishedOnly", "true")
     const qs = params.toString()
     return api.get<{ success: boolean; data: PageMentionSearchResult[] }>(
       `/know/pages/search${qs ? `?${qs}` : ""}`
+    )
+  },
+  resolve: (ids: string[]) => {
+    const qs = new URLSearchParams({ ids: ids.join(",") }).toString()
+    return api.get<{ success: boolean; data: ResolvedPageMention[] }>(
+      `/know/pages/resolve?${qs}`
     )
   },
 }

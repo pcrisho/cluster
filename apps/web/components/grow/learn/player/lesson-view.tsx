@@ -1,14 +1,24 @@
 "use client"
 
-import { useEffect, useRef, useState, type SyntheticEvent } from "react"
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from "react"
+import { collectVideoKeys } from "@cluster/editor-schema"
 import { DownloadIcon, ExternalLinkIcon, FileIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 
+import { useAuth } from "@/lib/auth-context"
 import type { LessonContent, LessonFile } from "@/lib/grow-api"
 import { getImageUrl } from "@/lib/images"
 import { serializeRichText } from "@/lib/rich-text/content"
 import { Button } from "@/components/ui/button"
 import { RichTextEditor } from "@/components/shared/rich-text-editor/RichTextEditor"
+import { READ_ONLY_LESSON_VIDEO } from "@/components/grow/lesson-video/lesson-video-block"
 
 const size = (bytes: number) =>
   bytes < 1024
@@ -27,6 +37,14 @@ export const READY_HINT = {
   LessonContent["kind"],
   "readyText" | "readyVideo" | "readyLink" | "readyFiles"
 >
+
+/** The hint for `content`: a lesson with videos and text waits for both (inline-video D3). */
+export function readyHint(content: LessonContent) {
+  const both =
+    (content.kind === "text" && collectVideoKeys(content.doc).size > 0) ||
+    (content.kind === "video" && content.doc != null)
+  return both ? "readyVideoAndText" : READY_HINT[content.kind]
+}
 
 /** Share of an uploaded video that counts as watched (D14; owner, 2026-11-02). */
 const WATCHED = 0.9
@@ -53,6 +71,7 @@ export function LessonView({
       <VideoLesson
         key={content.video.key}
         video={content.video}
+        doc={content.doc}
         title={title}
         onReady={onReady}
       />
@@ -127,24 +146,40 @@ export function LessonView({
 /** Played from /files with byte ranges; ready once 90 % of it played (seeking there counts too, as D14 is browser-only). */
 function VideoLesson({
   video,
+  doc,
   title,
   onReady,
 }: {
   video: LessonFile
+  doc?: unknown
   title: string
   onReady: () => void
 }) {
   const t = useTranslations("grow.lessonView")
   const [failed, setFailed] = useState(false)
-  const done = useRef(false)
+  // The text under the video (if any) must be read too (inline-video D3).
+  const parts = useRef({ video: false, text: doc == null, done: false })
   const url = getImageUrl(video.key) ?? undefined
+  const ready = useRef(onReady)
+  useEffect(() => {
+    ready.current = onReady
+  }, [onReady])
+
+  const settle = useCallback(() => {
+    const p = parts.current
+    if (p.done || !p.video || !p.text) return
+    p.done = true
+    ready.current()
+  }, [])
+  const textRead = useCallback(() => {
+    parts.current.text = true
+    settle()
+  }, [settle])
 
   const check = (e: SyntheticEvent<HTMLVideoElement>) => {
-    const { currentTime, duration } = e.currentTarget
-    if (done.current || !(duration > 0) || currentTime < duration * WATCHED)
-      return
-    done.current = true
-    onReady()
+    if (!watched(e.currentTarget)) return
+    parts.current.video = true
+    settle()
   }
 
   return (
@@ -171,12 +206,25 @@ function VideoLesson({
           </Button>
         </div>
       )}
+      {doc != null && <TextLesson doc={doc} onReady={textRead} />}
     </div>
   )
 }
 
+const watched = (video: HTMLVideoElement) =>
+  video.duration > 0 && video.currentTime >= video.duration * WATCHED
+
+/**
+ * Ready once the end of the text came into view (at once if it fits) and every video block in it
+ * played to 90 % (inline-video D3). Video events do not bubble: the container listens in the
+ * capture phase.
+ */
 function TextLesson({ doc, onReady }: { doc: unknown; onReady: () => void }) {
+  const { user } = useAuth()
+  const hasKnow = user?.modules.includes("KNOW") ?? false
   const [initial] = useState(() => serializeRichText(doc))
+  const videos = useMemo(() => collectVideoKeys(doc), [doc])
+  const box = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const ready = useRef(onReady)
   useEffect(() => {
@@ -184,31 +232,55 @@ function TextLesson({ doc, onReady }: { doc: unknown; onReady: () => void }) {
   }, [onReady])
 
   useEffect(() => {
+    const container = box.current
     const sentinel = end.current
-    if (!sentinel) return
+    if (!container || !sentinel) return
+    const seen = new Set<string>()
+    let reachedEnd = false
+    let done = false
+    const settle = () => {
+      if (done || !reachedEnd || seen.size < videos.size) return
+      done = true
+      ready.current()
+    }
+    const onVideo = (e: Event) => {
+      const video = e.target
+      if (!(video instanceof HTMLVideoElement) || !watched(video)) return
+      const key = video.dataset.videoKey
+      if (key && videos.has(key)) seen.add(key)
+      settle()
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
-          ready.current()
+          reachedEnd = true
           observer.disconnect()
+          settle()
         }
       },
       // The sticky action bar covers the bottom of the viewport.
       { rootMargin: "0px 0px -80px 0px" }
     )
     observer.observe(sentinel)
-    return () => observer.disconnect()
-  }, [])
+    container.addEventListener("timeupdate", onVideo, true)
+    container.addEventListener("ended", onVideo, true)
+    return () => {
+      observer.disconnect()
+      container.removeEventListener("timeupdate", onVideo, true)
+      container.removeEventListener("ended", onVideo, true)
+    }
+  }, [videos])
 
   return (
-    <div>
+    <div ref={box}>
       <RichTextEditor
         initialContent={initial}
         editable={false}
         onChange={() => {
           /* read-only */
         }}
-        pageMentions={false}
+        pageMentions={hasKnow ? { openInNewTab: true } : false}
+        lessonVideo={READ_ONLY_LESSON_VIDEO}
       />
       <div ref={end} aria-hidden className="h-px" />
     </div>

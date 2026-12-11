@@ -15,7 +15,6 @@ import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 
 import { ApiError, getErrorMessage } from "@/lib/api"
-import { useBreadcrumb } from "@/lib/breadcrumb-context"
 import { blockerOf, flatSteps, stepHref } from "@/lib/course-outline"
 import {
   growApi,
@@ -26,6 +25,7 @@ import {
 } from "@/lib/grow-api"
 import { durationText } from "@/lib/learner-status"
 import { useIsBelow } from "@/hooks/use-mobile"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/empty"
 import { FieldError } from "@/components/ui/field"
 import { Progress } from "@/components/ui/progress"
+import { Separator } from "@/components/ui/separator"
 import {
   ResizableHandle,
   ResizablePanel,
@@ -58,7 +59,7 @@ import {
 } from "@/components/grow/learn/course-not-found"
 import {
   LessonView,
-  READY_HINT,
+  readyHint,
 } from "@/components/grow/learn/player/lesson-view"
 import { CertificateActions } from "@/components/grow/learn/certificate-actions"
 import { PlayerBar } from "@/components/grow/learn/player/player-bar"
@@ -82,9 +83,7 @@ export function CoursePlayer({
   stepId: string
   preview: boolean
 }) {
-  const t = useTranslations("grow.coursePlayer")
   const router = useRouter()
-  const { setItems: setBreadcrumb } = useBreadcrumb()
   const { course, setCourse, error, notFound, reload } = useCourseOverview(
     courseId,
     preview
@@ -94,17 +93,6 @@ export function CoursePlayer({
   const [finishedOn, setFinishedOn] = useState<string | null>(null)
   // Quiz attempts by step, kept here so a layout change does not lose a result on screen.
   const [attempts, setAttempts] = useState<Record<string, Attempt>>({})
-
-  useEffect(() => {
-    setBreadcrumb([
-      { label: "GROW", href: "/grow" },
-      {
-        label: course?.title ?? "Course",
-        href: `/grow/courses/${courseId}${preview ? "?preview=1" : ""}`,
-      },
-      { label: t("learn") },
-    ])
-  }, [setBreadcrumb, course?.title, courseId, preview, t])
 
   const loadStep = useCallback(async () => {
     setLoad({ kind: "loading" })
@@ -137,9 +125,19 @@ export function CoursePlayer({
     Promise.resolve().then(loadStep)
   }, [loadStep, courseReady, lockedById])
 
-  if (notFound) return <CourseNotFound />
-  if (error) return <CourseLoadError error={error} onRetry={reload} />
-  if (!course) return <PlayerSkeleton />
+  if (!course)
+    return (
+      <div className="flex flex-1 flex-col">
+        <PlayerHeader courseId={courseId} preview={preview} />
+        {notFound ? (
+          <CourseNotFound />
+        ) : error ? (
+          <CourseLoadError error={error} onRetry={reload} />
+        ) : (
+          <PlayerSkeleton />
+        )}
+      </div>
+    )
 
   // Until the new step arrives, the previous one's result is not shown.
   const current: StepLoad = lockedBy
@@ -313,7 +311,7 @@ function StepArea({
   const step = load.data.step
   if (isQuiz)
     return (
-      <div className="flex min-h-[calc(100svh-4rem)] flex-col">
+      <div className="flex min-h-[calc(100svh-var(--header-height))] flex-col">
         <QuizStep
           course={course}
           step={outlineStep}
@@ -344,7 +342,7 @@ function StepArea({
   const duration = durationText(step.durationMinutes ?? 0)
 
   return (
-    <div className="flex min-h-[calc(100svh-4rem)] flex-col">
+    <div className="flex min-h-[calc(100svh-var(--header-height))] flex-col">
       <article className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-6 px-6 py-8">
         <header className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -368,6 +366,7 @@ function StepArea({
         <Button
           variant="ghost"
           disabled={!previous}
+          className={cn(!previous && "invisible")}
           onClick={() => previous && go(previous.id)}
         >
           <ArrowLeftIcon data-icon="inline-start" />
@@ -396,7 +395,7 @@ function StepArea({
           </Button>
           {!ready && kind && (
             <p id={hintId} className="text-xs text-muted-foreground">
-              {tLesson(READY_HINT[kind])}
+              {tLesson(readyHint(step.content as LessonContent))}
             </p>
           )}
           {failure && <FieldError>{failure}</FieldError>}
@@ -476,6 +475,69 @@ function CompletionPanel({
   )
 }
 
+/** The player's own bar in focus mode: exit to the course, its title, progress and the outline toggle. */
+function PlayerHeader({
+  courseId,
+  preview,
+  course,
+  outline,
+}: {
+  courseId: string
+  preview: boolean
+  course?: CourseOverview
+  outline?: React.ReactNode
+}) {
+  const t = useTranslations("grow.coursePlayer")
+  const percent = course?.progress.total
+    ? Math.round((course.progress.done / course.progress.total) * 100)
+    : 0
+  return (
+    <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <Button asChild variant="ghost" size="sm">
+        <Link href={`/grow/courses/${courseId}${preview ? "?preview=1" : ""}`}>
+          <ArrowLeftIcon data-icon="inline-start" />
+          <span className="max-sm:sr-only">{t("exit")}</span>
+        </Link>
+      </Button>
+      <Separator orientation="vertical" className="my-auto h-4" />
+      <p className="min-w-0 flex-1 truncate px-1 text-sm font-medium">
+        {course?.title}
+      </p>
+      {course &&
+        (preview ? (
+          <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+            <EyeIcon className="size-4" aria-hidden />
+            <span className="max-md:sr-only">{t("previewNotice")}</span>
+          </span>
+        ) : (
+          <div className="flex shrink-0 items-center gap-3">
+            <span className="text-xs text-muted-foreground tabular-nums max-md:hidden">
+              {t("requiredProgress", {
+                done: course.progress.done,
+                total: course.progress.total,
+              })}
+            </span>
+            <Progress
+              value={percent}
+              className="w-20 sm:w-32"
+              aria-label={t("courseProgress")}
+              aria-valuetext={t("requiredProgress", {
+                done: course.progress.done,
+                total: course.progress.total,
+              })}
+            />
+            <span className="w-9 text-right text-xs text-muted-foreground tabular-nums">
+              {percent}%
+            </span>
+          </div>
+        ))}
+      {outline}
+    </header>
+  )
+}
+
+const OUTLINE_KEY = "grow-player-outline"
+
 function PlayerFrame({
   course,
   stepId,
@@ -488,96 +550,95 @@ function PlayerFrame({
   children: React.ReactNode
 }) {
   const t = useTranslations("grow.coursePlayer")
-  // Below 1024 px (a tablet, or a laptop with the app sidebar open) the reading column needs the
-  // room: the outline moves to a sheet, as on a phone.
-  const compact = useIsBelow(1024)
+  // Below 768 px the reading column needs the room: the outline moves to a sheet.
+  const compact = useIsBelow(768)
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const percent = course.progress.total
-    ? Math.round((course.progress.done / course.progress.total) * 100)
-    : 0
-
-  const content = (
-    <div className="min-w-0 flex-1">
-      <div className="sticky top-16 z-10 flex items-center gap-3 border-b bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-        {compact && (
-          <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="sm">
-                <PanelLeftIcon data-icon="inline-start" />
-                {t("outline")}
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-72 p-0">
-              <SheetHeader className="sr-only">
-                <SheetTitle>{t("courseOutline")}</SheetTitle>
-                <SheetDescription>{t("stepsOfCourse")}</SheetDescription>
-              </SheetHeader>
-              <div className="min-h-0 flex-1 overflow-y-auto pt-8">
-                <PlayerOutline
-                  course={course}
-                  currentStepId={stepId}
-                  preview={preview}
-                  onNavigate={() => setDrawerOpen(false)}
-                />
-              </div>
-            </SheetContent>
-          </Sheet>
-        )}
-        {preview ? (
-          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <EyeIcon className="size-4" aria-hidden />
-            {t("previewNotice")}
-          </span>
-        ) : (
-          <div className="ml-auto flex w-40 items-center gap-2 sm:w-56">
-            <Progress
-              value={percent}
-              aria-label={t("courseProgress")}
-              aria-valuetext={t("requiredProgress", {
-                done: course.progress.done,
-                total: course.progress.total,
-              })}
-            />
-            <span className="w-9 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
-              {percent}%
-            </span>
-          </div>
-        )}
-      </div>
-      {children}
-    </div>
+  // Remembered on this device for every course. The shell mounts after hydration, so localStorage is there.
+  const [outlineOpen, setOutlineOpen] = useState(
+    () => localStorage.getItem(OUTLINE_KEY) !== "hidden"
   )
+  const toggleOutline = () => {
+    const open = !outlineOpen
+    setOutlineOpen(open)
+    localStorage.setItem(OUTLINE_KEY, open ? "open" : "hidden")
+  }
 
-  if (compact) return <div className="flex flex-1">{content}</div>
-
-  return (
-    // Visible overflow: the outline sticks to the viewport, which a scrolling ancestor would break.
-    <ResizablePanelGroup
-      orientation="horizontal"
-      className="h-auto flex-1"
-      style={{ overflow: "visible" }}
-    >
-      <ResizablePanel
-        id="outline"
-        defaultSize="288px"
-        minSize="200px"
-        maxSize="480px"
-        groupResizeBehavior="preserve-pixel-size"
-        style={{ overflow: "visible" }}
-      >
-        <aside className="sticky top-16 h-[calc(100svh-4rem)]">
+  const toggle = compact ? (
+    <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label={t("outline")}>
+          <PanelLeftIcon />
+        </Button>
+      </SheetTrigger>
+      <SheetContent side="left" className="w-72 p-0">
+        <SheetHeader className="sr-only">
+          <SheetTitle>{t("courseOutline")}</SheetTitle>
+          <SheetDescription>{t("stepsOfCourse")}</SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto pt-8">
           <PlayerOutline
             course={course}
             currentStepId={stepId}
             preview={preview}
+            onNavigate={() => setDrawerOpen(false)}
           />
-        </aside>
-      </ResizablePanel>
-      <ResizableHandle />
-      <ResizablePanel id="content" style={{ overflow: "visible" }}>
-        {content}
-      </ResizablePanel>
-    </ResizablePanelGroup>
+        </div>
+      </SheetContent>
+    </Sheet>
+  ) : (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={t("outline")}
+      aria-pressed={outlineOpen}
+      onClick={toggleOutline}
+    >
+      <PanelLeftIcon />
+    </Button>
+  )
+
+  const content = <div className="min-w-0 flex-1">{children}</div>
+
+  return (
+    <div className="flex flex-1 flex-col">
+      <PlayerHeader
+        courseId={course.id}
+        preview={preview}
+        course={course}
+        outline={toggle}
+      />
+      {compact || !outlineOpen ? (
+        <div className="flex flex-1">{content}</div>
+      ) : (
+        // Visible overflow: the outline sticks to the viewport, which a scrolling ancestor would break.
+        <ResizablePanelGroup
+          orientation="horizontal"
+          className="h-auto flex-1"
+          style={{ overflow: "visible" }}
+        >
+          <ResizablePanel
+            id="outline"
+            defaultSize="288px"
+            minSize="200px"
+            maxSize="480px"
+            groupResizeBehavior="preserve-pixel-size"
+            style={{ overflow: "visible" }}
+          >
+            <aside className="sticky top-(--header-height) h-[calc(100svh-var(--header-height))]">
+              <PlayerOutline
+                course={course}
+                currentStepId={stepId}
+                preview={preview}
+              />
+            </aside>
+          </ResizablePanel>
+          <ResizableHandle />
+          <ResizablePanel id="content" style={{ overflow: "visible" }}>
+            {content}
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      )}
+    </div>
   )
 }
 

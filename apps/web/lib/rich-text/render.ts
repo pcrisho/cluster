@@ -28,10 +28,12 @@ import DOMPurify from "dompurify"
 
 import { parseRichText } from "./content"
 import { ImageWithUrl } from "./image-view"
+import { WhiteboardPlaceholder } from "./whiteboard-view"
 
 const HEADING_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6"] as const
 
-const ALLOWED_TAGS = [
+/** No `iframe`: embeds render as a link here; only the editor's node view frames them. */
+export const ALLOWED_TAGS = [
   "p",
   "br",
   "strong",
@@ -54,6 +56,21 @@ const ALLOWED_TAGS = [
   "img",
   "span",
   "div",
+  "hr",
+  "mark",
+  "details",
+  "summary",
+  "table",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "th",
+  "td",
+  "colgroup",
+  "col",
+  "figure",
+  "figcaption",
 ]
 
 const ALLOWED_ATTR = [
@@ -65,6 +82,17 @@ const ALLOWED_ATTR = [
   "class",
   "target",
   "rel",
+  "data-type",
+  "data-tone",
+  "data-highlight",
+  "data-width",
+  "data-caption",
+  "data-provider",
+  "data-url",
+  "data-height",
+  "colspan",
+  "rowspan",
+  "open",
 ]
 
 /**
@@ -79,7 +107,11 @@ export function renderRichText(serialized: string | null | undefined): string {
   let html: string
   try {
     const extensions = schemaExtensions.map((ext) =>
-      ext.name === "image" ? ImageWithUrl : ext
+      ext.name === "image"
+        ? ImageWithUrl
+        : ext.name === "whiteboard"
+          ? WhiteboardPlaceholder
+          : ext
     )
     html = renderToHTMLString({ content: doc, extensions })
   } catch {

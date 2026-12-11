@@ -20,6 +20,15 @@ export function getImageUrl(value: string | null | undefined): string | null {
   return value
 }
 
+/** Browser URL of a whiteboard's preview SVG (an <img>, authenticated by the file cookie). */
+export function whiteboardPreviewUrl(
+  id: string,
+  theme: "light" | "dark",
+  revision: number
+): string {
+  return `${API_BASE}/know/whiteboards/${id}/preview?theme=${theme}&v=${revision}`
+}
+
 /** Uploads an image (avatar, post image) and returns the storage key to persist. */
 export async function uploadImage(file: File): Promise<string> {
   const form = new FormData()

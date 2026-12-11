@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import request from "supertest";
+import { StorageService } from "../storage/storage.service";
 import { UploadGate } from "../storage/upload-gate";
 import { SystemPrismaService } from "../../prisma/system-prisma.service";
 import { createActor, createTestApp, TestActor } from "../../test-helpers";
@@ -25,6 +26,7 @@ describe("Documents e2e", () => {
   let collaborator: TestActor;
   let outsider: TestActor;
   let pageId: string;
+  let spaceId: string;
 
   const api = (p: string) => `/api/v1/know${p}`;
   const upload = (
@@ -39,6 +41,8 @@ describe("Documents e2e", () => {
       .attach("file", buf, { filename: "doc.pdf", contentType: type });
   const fileStatus = async (key: string) =>
     (await http.get(`/api/v1/files/${key}`).set(manager.auth)).status;
+  const stored = async (key: string) =>
+    (await app.get(StorageService).listObjects(key)).length > 0;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -68,17 +72,18 @@ describe("Documents e2e", () => {
       .set(manager.auth)
       .send({ title: "Docs page" });
     pageId = page.body.data.id;
+    spaceId = space.body.data.id;
   });
 
   afterAll(async () => app?.close());
 
   it("rejects unauthenticated requests", async () => {
-    await http.get(api(`/pages/${pageId}/documents`)).expect(401);
+    await http.get(api(`/spaces/${spaceId}/files`)).expect(401);
   });
 
   it("lets a collaborator list but not upload", async () => {
     await http
-      .get(api(`/pages/${pageId}/documents`))
+      .get(api(`/spaces/${spaceId}/files`))
       .set(collaborator.auth)
       .expect(200);
     await upload(collaborator, `/pages/${pageId}/documents`, pdf("x")).expect(
@@ -135,7 +140,7 @@ describe("Documents e2e", () => {
       .set(manager.auth)
       .expect(200);
     const list = await http
-      .get(api(`/pages/${pageId}/documents`))
+      .get(api(`/spaces/${spaceId}/files`))
       .set(collaborator.auth)
       .expect(200);
     const doc = list.body.data.find((d: { id: string }) => d.id === docId);
@@ -165,7 +170,15 @@ describe("Documents e2e", () => {
       await prisma.documentVersion.findMany({ where: { documentId: docId } })
     ).map((v) => v.key);
     expect(keys).toHaveLength(2);
-    for (const k of keys) expect(await fileStatus(k)).toBe(200);
+    for (const k of keys) {
+      // Keys do not name the page, so a document can change owner without moving its files.
+      expect(
+        k.startsWith(`organizations/${manager.orgId}/documents/${docId}/`),
+      ).toBe(true);
+      expect(await stored(k)).toBe(true);
+      // Documents are read only through their download route, never through /files.
+      expect(await fileStatus(k)).toBe(404);
+    }
 
     await http
       .delete(api(`/documents/${docId}`))
@@ -180,7 +193,7 @@ describe("Documents e2e", () => {
     expect(
       await prisma.documentVersion.count({ where: { documentId: docId } }),
     ).toBe(0);
-    for (const k of keys) expect(await fileStatus(k)).toBe(404);
+    for (const k of keys) expect(await stored(k)).toBe(false);
     await http
       .get(api(`/documents/${docId}/versions`))
       .set(manager.auth)
@@ -197,7 +210,7 @@ describe("Documents e2e", () => {
     const versionId = created.body.data.currentVersion.id as string;
 
     await http
-      .get(api(`/pages/${pageId}/documents`))
+      .get(api(`/spaces/${spaceId}/files`))
       .set(outsider.auth)
       .expect(404);
     await upload(outsider, `/pages/${pageId}/documents`, pdf("x")).expect(404);

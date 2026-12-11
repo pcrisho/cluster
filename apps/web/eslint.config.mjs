@@ -26,7 +26,7 @@ const forbidFeatures = (features, message) => ({
 // Copy goes through the catalogs (messages/*.json): no hard-coded text in JSX or in the attributes
 // people read. Switched on per area as each one is translated (docs/specs/core/i18n-timezone).
 const TRANSLATED = [
-  "app/{login,register,forgot-password,set-password,verify}/**/*.tsx",
+  "app/{login,register,forgot-password,set-password,verify,c}/**/*.tsx",
   "app/(app)/app-sidebar-shell.tsx",
   "app/(app)/{settings,know,connect}/**/*.tsx",
   "components/{auth,notifications,settings,instance,know,connect}/**/*.tsx",

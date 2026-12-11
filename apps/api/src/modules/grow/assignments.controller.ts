@@ -33,7 +33,7 @@ export class AssignmentsController {
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.assignments.list(user, id);
+    return this.assignments.list(user, { kind: "course", id });
   }
 
   @Throttle({ default: { limit: 60, ttl: 60000 } })
@@ -44,7 +44,27 @@ export class AssignmentsController {
     @CurrentUser() user: AuthenticatedUser,
     @Actor() actor: ActorContext,
   ) {
-    return this.assignments.add(user, actor, id, dto);
+    return this.assignments.add(user, actor, { kind: "course", id }, dto);
+  }
+
+  @Throttle({ default: { limit: 600, ttl: 60000 } })
+  @Get("paths/:id/assignments")
+  listForPath(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.assignments.list(user, { kind: "path", id });
+  }
+
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  @Post("paths/:id/assignments")
+  addToPath(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: CreateAssignmentDto,
+    @CurrentUser() user: AuthenticatedUser,
+    @Actor() actor: ActorContext,
+  ) {
+    return this.assignments.add(user, actor, { kind: "path", id }, dto);
   }
 
   @Throttle({ default: { limit: 60, ttl: 60000 } })

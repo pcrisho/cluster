@@ -18,9 +18,11 @@ export function useDates() {
       /** An instant, e.g. "Oct 29, 2026" or with "dateTime" "Oct 29, 2026, 2:05 PM". */
       instant: (date: string | Date, preset: DateFormat = "date") =>
         format.dateTime(new Date(date), preset),
-      /** "3 days ago" / "hace 3 días". */
-      relative: (date: string | Date) =>
-        format.relativeTime(new Date(date), now),
+      /** "3 days ago" / "hace 3 días"; something newer than `now` (which ticks once a minute) reads "now". */
+      relative: (date: string | Date) => {
+        const d = new Date(date)
+        return format.relativeTime(d, d > now ? d : now)
+      },
       /** A "YYYY-MM-DD" date with no zone conversion. */
       calendar: (date: string, preset: DateFormat = "date") =>
         formatCalendarDate(locale, date, formats.dateTime[preset]),

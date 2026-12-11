@@ -7,7 +7,7 @@ import {
   IsUUID,
   IsObject,
 } from "class-validator";
-import { PageIconType, PageStatus } from "@prisma/client";
+import { PageIconType, PageKind, PageStatus } from "@prisma/client";
 
 export class CreatePageDto {
   // Title is optional so the frontend can create a draft page
@@ -51,4 +51,7 @@ export class CreatePageDto {
   @MaxLength(10)
   emoji?: string;
 
+  @IsEnum(PageKind)
+  @IsOptional()
+  kind?: PageKind;
 }

@@ -10,6 +10,7 @@ import { Throttle } from "@nestjs/throttler";
 import { ModuleKey } from "@prisma/client";
 import type { Response } from "express";
 import {
+  AllowExternal,
   AllowFileCookie,
   CurrentUser,
   Public,
@@ -19,6 +20,7 @@ import {
 import { CertificatesService } from "./certificates.service";
 
 /** The signed-in learner's certificates and their PDFs. */
+@AllowExternal()
 @RequireModule(ModuleKey.GROW)
 @Controller("grow/certificates")
 export class CertificatesController {

@@ -15,6 +15,21 @@ export const en = {
       text: "Hi {name},\n\nUse this link to set a new password (valid for 1 hour):\n\n{link}\n\nIf you didn't request it, ignore this email.\n",
       html: '<p>Hi {name},</p><p><a href="{link}">Set a new password</a>. The link is valid for 1 hour.</p><p>If you didn\'t request it, ignore this email.</p>',
     },
+    learnerWelcome: {
+      subject: "Confirm your email to start {course}",
+      text: "Hi {name},\n\nYou signed up for {course} by {organization} on Cluster. Confirm your email and set your password to start (link valid for 7 days):\n\n{link}\n\nIf you didn't sign up, ignore this email.\n",
+      html: '<p>Hi {name},</p><p>You signed up for <strong>{course}</strong> by {organization} on Cluster.</p><p><a href="{link}">Confirm your email and set your password</a> to start. The link is valid for 7 days.</p><p>If you didn\'t sign up, ignore this email.</p>',
+    },
+    learnerExisting: {
+      subject: "You already have a Cluster account",
+      text: "Hi {name},\n\nSomeone, probably you, tried to sign up for {course} by {organization} with this email. You already have a Cluster learner account: sign in to start the course (if you forgot your password, reset it from the sign-in page):\n\n{link}\n\nIf it wasn't you, ignore this email.\n",
+      html: '<p>Hi {name},</p><p>Someone, probably you, tried to sign up for <strong>{course}</strong> by {organization} with this email. You already have a Cluster learner account.</p><p><a href="{link}">Sign in to start the course</a>. If you forgot your password, reset it from the sign-in page.</p><p>If it wasn\'t you, ignore this email.</p>',
+    },
+    employeeExisting: {
+      subject: "This email already has a Cluster account",
+      text: "Hi {name},\n\nSomeone, probably you, tried to sign up for {course} by {organization} with this email. It already belongs to your organization's Cluster account, so it can't be used for a learner account. Sign in with it as usual, or sign up for the course with another email:\n\n{link}\n\nIf it wasn't you, ignore this email.\n",
+      html: '<p>Hi {name},</p><p>Someone, probably you, tried to sign up for <strong>{course}</strong> by {organization} with this email. It already belongs to your organization\'s Cluster account, so it can\'t be used for a learner account.</p><p><a href="{link}">Sign in</a> as usual, or sign up for the course with another email.</p><p>If it wasn\'t you, ignore this email.</p>',
+    },
     mfaReset: {
       subject: "An administrator reset your Cluster sign-in",
       text: "Hi {name},\n\nAn administrator of your organization reset your two-step verification and your password, and signed you out everywhere. Set a new password with this link (valid for 24 hours):\n\n{link}\n\nThen you can set up two-step verification again. If you did not expect this, contact your administrator.\n",

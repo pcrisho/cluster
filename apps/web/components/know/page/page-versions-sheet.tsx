@@ -130,7 +130,9 @@ export function PageVersionsSheet({
       >
         <SheetHeader>
           <SheetTitle>
-            {comparison ? t("versusNow", { version: comparison.version.version }) : t("title")}
+            {comparison
+              ? t("versusNow", { version: comparison.version.version })
+              : t("title")}
           </SheetTitle>
           <SheetDescription>
             {comparison
@@ -143,7 +145,10 @@ export function PageVersionsSheet({
 
         <div className="flex-1 overflow-y-auto px-4 pb-6">
           {comparison ? (
-            <ComparisonView comparison={comparison} onBack={() => setComparison(null)} />
+            <ComparisonView
+              comparison={comparison}
+              onBack={() => setComparison(null)}
+            />
           ) : versions === null ? (
             <div className="space-y-2">
               <Skeleton className="h-14" />
@@ -158,12 +163,16 @@ export function PageVersionsSheet({
               {versions.map((v, index) => (
                 <Item key={v.id} variant="outline" size="sm">
                   <ItemMedia variant="icon">
-                    <Badge variant="secondary">{tc("version", { version: v.version })}</Badge>
+                    <Badge variant="secondary">
+                      {tc("version", { version: v.version })}
+                    </Badge>
                   </ItemMedia>
                   <ItemContent>
                     <ItemTitle>
                       {pageTitle(v.title)}
-                      {index === 0 && <Badge variant="outline">{t("latest")}</Badge>}
+                      {index === 0 && (
+                        <Badge variant="outline">{t("latest")}</Badge>
+                      )}
                     </ItemTitle>
                     <ItemDescription>
                       {v.author.firstName} {v.author.lastName} ·{" "}
@@ -233,12 +242,15 @@ function ComparisonView({
                 "flex gap-2 px-3 whitespace-pre-wrap",
                 line.kind === "added" &&
                   "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
-                line.kind === "removed" &&
-                  "bg-destructive/10 text-destructive"
+                line.kind === "removed" && "bg-destructive/10 text-destructive"
               )}
             >
               <span aria-hidden className="w-3 shrink-0 select-none">
-                {line.kind === "added" ? "+" : line.kind === "removed" ? "−" : ""}
+                {line.kind === "added"
+                  ? "+"
+                  : line.kind === "removed"
+                    ? "−"
+                    : ""}
               </span>
               <span className="min-w-0 break-words">{line.text || " "}</span>
             </div>

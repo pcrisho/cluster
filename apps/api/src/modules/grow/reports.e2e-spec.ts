@@ -2,7 +2,13 @@ import { INestApplication } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import request from "supertest";
 import { SystemPrismaService } from "../../prisma/system-prisma.service";
-import { createActor, createTestApp, type TestActor } from "../../test-helpers";
+import {
+  createActor,
+  createExternal,
+  createTestApp,
+  type TestActor,
+  type TestExternal,
+} from "../../test-helpers";
 
 /** Compliance report: who must take what, where they are, and who may see it. */
 describe("GROW reports e2e", () => {
@@ -633,5 +639,123 @@ describe("GROW reports e2e", () => {
         data: { enabledModules: ["CONNECT", "KNOW", "GROW", "LIFE"] },
       });
     }
+  });
+
+  // Own organization, so the counts above stay as they are (docs/specs/grow/public-courses E13).
+  describe("externals: audience filter and real email", () => {
+    let owner: TestActor;
+    let boss: TestActor;
+    let employee: TestActor;
+    let external: TestExternal;
+    let courseId: string;
+
+    type Rows = { rows: (Row & { email: string; external: boolean })[] };
+    const rowsOf = async (who: TestActor, query: string) =>
+      (
+        await http
+          .get(`/api/v1/grow/reports/compliance?scope=all${query}`)
+          .set(who.auth)
+          .expect(200)
+      ).body as Rows & { filters: { audiences: string[] } };
+    const people = (r: Rows) => r.rows.map((row) => row.userId).sort();
+
+    beforeAll(async () => {
+      owner = await createActor(app, "rp-ext-admin", "ADMIN");
+      boss = await createActor(app, "rp-ext-boss", "COLLABORATOR", owner.orgId);
+      employee = await createActor(
+        app,
+        "rp-ext-emp",
+        "COLLABORATOR",
+        owner.orgId,
+      );
+      external = await createExternal(app, owner.orgId);
+      const area = await prisma.orgNode.create({
+        data: { name: "Yard", organizationId: owner.orgId, managerId: boss.id },
+      });
+      await prisma.userProfile.create({
+        data: { userId: employee.id, orgNodeId: area.id },
+      });
+      courseId = (
+        await prisma.course.create({
+          data: {
+            organizationId: owner.orgId,
+            title: "Open to everyone",
+            createdById: owner.id,
+            status: "PUBLISHED",
+            publishedAt: new Date(),
+          },
+        })
+      ).id;
+      // Voluntary enrolments: no assignment reaches an external, so their rows show with scope=all.
+      await prisma.enrollment.createMany({
+        data: [employee.id, external.id].map((userId) => ({
+          organizationId: owner.orgId,
+          courseId,
+          userId,
+        })),
+      });
+    });
+
+    it("rows carry the external's real address and the audience splits employees from externals", async () => {
+      const all = await rowsOf(owner, "");
+      expect(people(all)).toEqual([employee.id, external.id].sort());
+      const row = all.rows.find((r) => r.userId === external.id)!;
+      expect(row).toMatchObject({
+        email: external.email,
+        external: true,
+        area: null,
+        position: null,
+      });
+      expect(all.filters.audiences).toEqual(["all", "employees", "externals"]);
+      expect(people(await rowsOf(owner, "&audience=externals"))).toEqual([
+        external.id,
+      ]);
+      expect(people(await rowsOf(owner, "&audience=employees"))).toEqual([
+        employee.id,
+      ]);
+      expect(people(await rowsOf(owner, "&audience=all"))).toEqual(people(all));
+      await http
+        .get("/api/v1/grow/reports/compliance?audience=everyone")
+        .set(owner.auth)
+        .expect(400);
+    });
+
+    it("search finds the real address, never the internal one", async () => {
+      expect(
+        people(await rowsOf(owner, `&q=${encodeURIComponent(external.email)}`)),
+      ).toEqual([external.id]);
+      expect(people(await rowsOf(owner, "&q=external.invalid"))).toEqual([]);
+    });
+
+    it("the CSV and the dashboard take the audience; the CSV shows the real address", async () => {
+      const csv = await http
+        .get(
+          "/api/v1/grow/reports/compliance/export?scope=all&audience=externals",
+        )
+        .set(owner.auth)
+        .expect(200);
+      expect(csv.text).toContain(external.email);
+      expect(csv.text).not.toContain(".invalid");
+      expect(csv.text).not.toContain("rp-ext-emp");
+      const dashboard = async (audience: string) =>
+        (
+          await http
+            .get(
+              `/api/v1/grow/reports/compliance/dashboard?scope=all&audience=${audience}`,
+            )
+            .set(owner.auth)
+            .expect(200)
+        ).body as { total: number };
+      expect((await dashboard("externals")).total).toBe(1);
+      expect((await dashboard("employees")).total).toBe(1);
+      expect((await dashboard("all")).total).toBe(2);
+    });
+
+    it("an area manager never sees externals, whatever the audience", async () => {
+      const mine = await rowsOf(boss, "");
+      expect(people(mine)).toEqual([employee.id]);
+      expect(mine.filters.audiences).toEqual([]);
+      expect((await rowsOf(boss, "&audience=externals")).rows).toEqual([]);
+    });
   });
 });

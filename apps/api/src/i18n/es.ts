@@ -13,6 +13,21 @@ export const es: Messages = {
       text: "Hola, {name}:\n\nUsa este enlace para definir una nueva contraseña (vale 1 hora):\n\n{link}\n\nSi no la pediste, ignora este correo.\n",
       html: '<p>Hola, {name}:</p><p><a href="{link}">Define una nueva contraseña</a>. El enlace vale 1 hora.</p><p>Si no la pediste, ignora este correo.</p>',
     },
+    learnerWelcome: {
+      subject: "Confirma tu correo para empezar {course}",
+      text: "Hola, {name}:\n\nTe registraste en {course} de {organization} en Cluster. Confirma tu correo y define tu contraseña para empezar (el enlace vale 7 días):\n\n{link}\n\nSi no te registraste, ignora este correo.\n",
+      html: '<p>Hola, {name}:</p><p>Te registraste en <strong>{course}</strong> de {organization} en Cluster.</p><p><a href="{link}">Confirma tu correo y define tu contraseña</a> para empezar. El enlace vale 7 días.</p><p>Si no te registraste, ignora este correo.</p>',
+    },
+    learnerExisting: {
+      subject: "Ya tienes una cuenta de Cluster",
+      text: "Hola, {name}:\n\nAlguien, probablemente tú, intentó registrarse en {course} de {organization} con este correo. Ya tienes una cuenta de participante en Cluster: inicia sesión para empezar el curso (si olvidaste tu contraseña, restablécela desde la página de inicio de sesión):\n\n{link}\n\nSi no fuiste tú, ignora este correo.\n",
+      html: '<p>Hola, {name}:</p><p>Alguien, probablemente tú, intentó registrarse en <strong>{course}</strong> de {organization} con este correo. Ya tienes una cuenta de participante en Cluster.</p><p><a href="{link}">Inicia sesión para empezar el curso</a>. Si olvidaste tu contraseña, restablécela desde la página de inicio de sesión.</p><p>Si no fuiste tú, ignora este correo.</p>',
+    },
+    employeeExisting: {
+      subject: "Este correo ya tiene una cuenta de Cluster",
+      text: "Hola, {name}:\n\nAlguien, probablemente tú, intentó registrarse en {course} de {organization} con este correo. Ya pertenece a la cuenta de Cluster de tu organización, así que no puede usarse para una cuenta de participante. Inicia sesión con él como siempre, o regístrate en el curso con otro correo:\n\n{link}\n\nSi no fuiste tú, ignora este correo.\n",
+      html: '<p>Hola, {name}:</p><p>Alguien, probablemente tú, intentó registrarse en <strong>{course}</strong> de {organization} con este correo. Ya pertenece a la cuenta de Cluster de tu organización, así que no puede usarse para una cuenta de participante.</p><p><a href="{link}">Inicia sesión</a> como siempre, o regístrate en el curso con otro correo.</p><p>Si no fuiste tú, ignora este correo.</p>',
+    },
     mfaReset: {
       subject: "Un administrador restableció tu acceso a Cluster",
       text: "Hola, {name}:\n\nUn administrador de tu organización restableció tu verificación en dos pasos y tu contraseña, y cerró todas tus sesiones. Define una nueva contraseña con este enlace (vale 24 horas):\n\n{link}\n\nLuego podrás configurar de nuevo la verificación en dos pasos. Si no lo esperabas, contacta a tu administrador.\n",

@@ -52,8 +52,11 @@ describe("row-level security isolates every tenant table", () => {
       data: { body: "b", authorId: userId, organizationId },
     });
     await system.postLike.create({ data: { postId: post.id, userId } });
-    await system.postComment.create({
+    const postComment = await system.postComment.create({
       data: { postId: post.id, authorId: userId, body: "c" },
+    });
+    await system.postCommentReaction.create({
+      data: { commentId: postComment.id, userId, emoji: "👍" },
     });
     await system.postAudience.create({
       data: { postId: post.id, userId },
@@ -79,6 +82,9 @@ describe("row-level security isolates every tenant table", () => {
     const page = await system.page.create({
       data: { spaceId: space.id, title: "p", authorId: userId },
     });
+    await system.pageAccess.create({
+      data: { pageId: page.id, role: "VIEWER", userId, createdById: userId },
+    });
     await system.pageVersion.create({
       data: {
         pageId: page.id,
@@ -86,6 +92,33 @@ describe("row-level security isolates every tenant table", () => {
         title: "p",
         content: {},
         authorId: userId,
+      },
+    });
+    const pageComment = await system.pageComment.create({
+      data: {
+        pageId: page.id,
+        authorId: userId,
+        body: "c",
+      },
+    });
+    await system.pageCommentReaction.create({
+      data: {
+        commentId: pageComment.id,
+        userId,
+        emoji: "👍",
+      },
+    });
+    const whiteboard = await system.whiteboard.create({
+      data: { pageId: page.id, isStandalone: true, createdById: userId },
+    });
+    await system.whiteboardAsset.create({
+      data: {
+        whiteboardId: whiteboard.id,
+        fileId: "f",
+        mimetype: "image/png",
+        size: 1,
+        key: `wb-${slug}`,
+        createdById: userId,
       },
     });
     const doc = await system.document.create({
@@ -126,6 +159,18 @@ describe("row-level security isolates every tenant table", () => {
     });
     await system.courseAssignment.create({
       data: { courseId: course.id, userId, createdById: userId },
+    });
+    const prerequisite = await system.course.create({
+      data: { title: `${slug}-pre`, createdById: userId, organizationId },
+    });
+    await system.coursePrerequisite.create({
+      data: { courseId: course.id, prerequisiteId: prerequisite.id },
+    });
+    const path = await system.learningPath.create({
+      data: { title: slug, createdById: userId, organizationId },
+    });
+    await system.learningPathCourse.create({
+      data: { pathId: path.id, courseId: course.id, position: 0 },
     });
     const enrollment = await system.enrollment.create({
       data: { courseId: course.id, userId },

@@ -23,6 +23,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import { getImageUrl } from "@/lib/images"
 import { Spinner } from "@/components/ui/spinner"
 import {
@@ -64,6 +66,7 @@ export function PostDialog({
 }: PostDialogProps) {
   const tc = useTranslations("common")
   const t = useTranslations("connect.composer")
+  const tp = useTranslations("connect.post")
   const { user } = useAuth()
   const isEdit = !!post
   const isolated = user?.organization.isolated ?? false
@@ -85,6 +88,9 @@ export function PostDialog({
   const [isPinned, setIsPinned] = useState(post?.isPinned ?? false)
   const [pinnedExpiresAt, setPinnedExpiresAt] = useState(
     post?.pinnedExpiresAt ?? ""
+  )
+  const [commentsEnabled, setCommentsEnabled] = useState(
+    post?.commentsEnabled ?? true
   )
 
   const canAnnounce = user?.role === "ADMIN" || user?.role === "MANAGER"
@@ -109,6 +115,7 @@ export function PostDialog({
       setNoArea(false)
       setIsPinned(post.isPinned)
       setPinnedExpiresAt(post.pinnedExpiresAt ?? "")
+      setCommentsEnabled(post.commentsEnabled)
     } else {
       setTitle("")
       setBody("")
@@ -118,6 +125,7 @@ export function PostDialog({
       setNoArea(false)
       setIsPinned(false)
       setPinnedExpiresAt("")
+      setCommentsEnabled(true)
     }
     setIsSubmitting(false)
   }, [isEdit, post, isolated])
@@ -136,10 +144,12 @@ export function PostDialog({
           setRestricted(isolated)
           setAudience([])
           setNoArea(false)
+          setCommentsEnabled(true)
           if (initialType) setIsPinned(initialType === "ANNOUNCEMENT")
         } else if (post) {
           setRestricted(post.restricted)
           setAudience(post.audience ?? [])
+          setCommentsEnabled(post.commentsEnabled)
         }
       })
     }
@@ -205,6 +215,7 @@ export function PostDialog({
           isPinned,
           pinnedExpiresAt: pinnedExpiresAt || undefined,
           restricted,
+          commentsEnabled,
           audience: restricted
             ? audience.map(({ type, id }) => ({ type, id }))
             : undefined,
@@ -233,6 +244,7 @@ export function PostDialog({
       body,
       images,
       restricted,
+      commentsEnabled,
       audience,
       isPinned,
       pinnedExpiresAt,
@@ -320,6 +332,25 @@ export function PostDialog({
               isEdit ? undefined : onPendingActionConsumed
             }
           />
+          <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3">
+            <div className="min-w-0">
+              <Label
+                htmlFor="post-comments-enabled"
+                className="text-xs font-medium text-foreground"
+              >
+                {tp("allowComments")}
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {tp("allowCommentsHint")}
+              </p>
+            </div>
+            <Switch
+              id="post-comments-enabled"
+              checked={commentsEnabled}
+              onCheckedChange={setCommentsEnabled}
+              disabled={isSubmitting}
+            />
+          </div>
         </div>
 
         {/* Footer */}

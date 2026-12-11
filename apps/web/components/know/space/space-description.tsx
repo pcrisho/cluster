@@ -1,6 +1,7 @@
 "use client"
 
 import { SpaceDescriptionEditor } from "@/components/know/space-description-editor"
+import { useSpace } from "@/components/know/space/space-context"
 import { useCollabDocument } from "@/lib/collab/use-collab-document"
 import { renderPageContent } from "@/lib/know-utils"
 import type { Space } from "@/lib/know-api"
@@ -18,6 +19,7 @@ interface SpaceDescriptionProps {
  */
 export function SpaceDescription({ space, canManage }: SpaceDescriptionProps) {
   const t = useTranslations("know.space")
+  const { refreshTree } = useSpace()
   const collab = useCollabDocument({ kind: "know.space", id: space.id })
   const live = collab?.synced ?? false
   const unreachable =
@@ -37,6 +39,10 @@ export function SpaceDescription({ space, canManage }: SpaceDescriptionProps) {
           provider={collab.provider}
           editable={canManage && collab.status === "connected"}
           spaceId={space.id}
+          spaceName={space.name}
+          onPageCreated={() => {
+            void refreshTree()
+          }}
         />
         {notice}
       </div>

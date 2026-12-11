@@ -49,6 +49,10 @@ export class UpdatePostDto {
   @IsOptional()
   restricted?: boolean;
 
+  @IsBoolean()
+  @IsOptional()
+  commentsEnabled?: boolean;
+
   @IsArray()
   @IsOptional()
   @ArrayMaxSize(50)

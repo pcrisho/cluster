@@ -20,6 +20,7 @@ import {
   canViewReports,
   growApi,
   type ComplianceReport,
+  type PathReport,
   type ReportFilters,
   type ReportRow,
   type ReportSort,
@@ -53,9 +54,18 @@ import {
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import { TablePagination } from "@/components/shared/table-pagination"
 import { cn } from "@/lib/utils"
 import {
+  audienceParam,
   REPORT_STATES,
   ReportFilters as ReportFiltersBar,
 } from "./report-filters"
@@ -83,11 +93,13 @@ function filtersFrom(search: URLSearchParams): ReportFilters {
     (REPORT_STATES as string[]).includes(value)
   ) as ReportState[] | undefined
   return {
+    pathId: search.get("pathId") ?? undefined,
     courseId: listParam(search, "courseId"),
     orgNodeId: listParam(search, "orgNodeId"),
     positionId: listParam(search, "positionId"),
     status: states?.length ? states : undefined,
     scope: search.get("scope") === "all" ? "all" : undefined,
+    audience: audienceParam(search),
     sort: search.get("sort") === "due" ? "due" : undefined,
     order: search.get("order") === "desc" ? "desc" : undefined,
     q: search.get("q") ?? undefined,
@@ -193,6 +205,7 @@ export function ComplianceReports() {
       const detail = await growApi.getComplianceReport({
         q: row.email,
         scope: filters.scope,
+        audience: row.external ? "externals" : "employees",
         pageSize: 100,
       })
       setPersonRows(detail.rows.filter((item) => item.userId === row.userId))
@@ -229,11 +242,13 @@ export function ComplianceReports() {
   }
 
   const hasFilters =
+    !!filters.pathId ||
     !!filters.courseId?.length ||
     !!filters.orgNodeId?.length ||
     !!filters.positionId?.length ||
     !!filters.status?.length ||
     filters.scope === "all" ||
+    !!filters.audience ||
     !!filters.q
   const assigned = report
     ? REPORT_STATES.reduce((sum, state) => sum + report.summary[state], 0)
@@ -296,6 +311,15 @@ export function ComplianceReports() {
         <ReportsSkeleton />
       ) : (
         <>
+          {filters.pathId && (
+            <PathSummary
+              filters={filters}
+              name={
+                report.filters.paths.find((p) => p.id === filters.pathId)
+                  ?.name ?? ""
+              }
+            />
+          )}
           {report.rows.length === 0 ? (
             <Empty>
               <EmptyHeader>
@@ -457,6 +481,83 @@ export function ComplianceReports() {
         </SheetContent>
       </Sheet>
     </div>
+  )
+}
+
+/** Each person's progress in the selected learning path (P3), under the same area, position and text filters. */
+function PathSummary({
+  filters,
+  name,
+}: {
+  filters: ReportFilters
+  name: string
+}) {
+  const t = useTranslations("grow.reportMessages")
+  const tTable = useTranslations("grow.reportTable")
+  const [report, setReport] = useState<PathReport | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    growApi
+      .getPathReport({
+        ...filters,
+        courseId: undefined,
+        page: 1,
+        pageSize: 100,
+      })
+      .then((next) => alive && setReport(next))
+      .catch((err) => toast.error(getErrorMessage(err)))
+    return () => {
+      alive = false
+    }
+  }, [filters])
+
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle>{t("pathSummary", { path: name })}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {report === null ? (
+          <Skeleton className="h-20 w-full" />
+        ) : report.rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("pathNobody")}</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{tTable("person")}</TableHead>
+                <TableHead>{tTable("status")}</TableHead>
+                <TableHead className="text-right">{t("pathCourses")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {report.rows.map((row) => (
+                <TableRow key={row.userId}>
+                  <TableCell>
+                    <div className="flex flex-col">
+                      <span className="font-medium">{row.name}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {row.email}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <ReportStatus state={row.state} dueAt={row.dueAt} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {tTable("progressCount", {
+                      done: row.progress.done,
+                      total: row.progress.total,
+                    })}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

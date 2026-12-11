@@ -45,7 +45,11 @@ export function usePageFields(page: PageDetail, onUpdated: () => void) {
   }, [page])
 
   const save = useCallback(
-    async (change: Partial<PageDetail>, request: () => Promise<unknown>, failure: string) => {
+    async (
+      change: Partial<PageDetail>,
+      request: () => Promise<unknown>,
+      failure: string
+    ) => {
       setDraft((d) => ({ ...d, ...change }))
       setState("saving")
       try {
@@ -67,25 +71,32 @@ export function usePageFields(page: PageDetail, onUpdated: () => void) {
   const setIcon = (next: IconValue) =>
     save(next, () => knowApi.updatePage(page.id, next), t("iconFailed"))
 
-  const removeIcon = () => setIcon({ iconType: "LUCIDE", icon: "file-text", emoji: null })
+  const removeIcon = () =>
+    setIcon({ iconType: "LUCIDE", icon: "file-text", emoji: null })
 
   const setStatus = async (status: PageStatus) => {
     if (status === draft.status) return
-    const publishing = status === "PUBLISHED"
-    await save({ status }, () => knowApi.updatePage(page.id, { status }), t("statusFailed"))
-    // Publishing keeps a version, so the history has the text that people could first read.
-    if (publishing) {
-      try {
-        await knowApi.createPageVersion(page.id)
-        toast.success(t("published"))
-      } catch {
-        toast.error(t("publishedNoVersion"))
-      }
-    }
+    let versionSaved = false
+    await save(
+      { status },
+      async () => {
+        const res = await knowApi.updatePage(page.id, { status })
+        versionSaved = res.versionSaved === true
+      },
+      t("statusFailed")
+    )
+    if (status === "PUBLISHED")
+      toast[versionSaved ? "success" : "error"](
+        t(versionSaved ? "published" : "publishedNoVersion")
+      )
   }
 
   const setParent = (parentId: string | null) =>
-    save({ parentId }, () => knowApi.movePage(page.id, { parentId, index: LAST }), t("moveFailed"))
+    save(
+      { parentId },
+      () => knowApi.movePage(page.id, { parentId, index: LAST }),
+      t("moveFailed")
+    )
 
   const setTags = (tagIds: string[]) =>
     save(
@@ -94,5 +105,21 @@ export function usePageFields(page: PageDetail, onUpdated: () => void) {
       t("tagsFailed")
     )
 
-  return { draft, state, setIcon, removeIcon, setStatus, setParent, setTags }
+  const setCommentsEnabled = (commentsEnabled: boolean) =>
+    save(
+      { commentsEnabled },
+      () => knowApi.updatePage(page.id, { commentsEnabled }),
+      t("statusFailed")
+    )
+
+  return {
+    draft,
+    state,
+    setIcon,
+    removeIcon,
+    setStatus,
+    setParent,
+    setTags,
+    setCommentsEnabled,
+  }
 }

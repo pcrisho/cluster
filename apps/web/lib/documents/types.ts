@@ -39,8 +39,24 @@ export interface DocumentListItem {
     url: string
   }
   createdById: string
+  /** Who uploaded the current version; only in the space's file list. */
+  updatedBy?: { firstName: string; lastName: string } | null
   createdAt: string
   updatedAt: string
+}
+
+/** A file found by name, with where it is. */
+export interface FileSearchResult {
+  id: string
+  name: string
+  mimetype: string
+  size: number
+  versionId: string
+  updatedAt: string
+  pageId: string | null
+  pageTitle: string | null
+  spaceId: string
+  spaceName: string
 }
 
 /** Every documents route answers `{ success, data }`. */
@@ -67,6 +83,21 @@ export interface PageMentionSearchResult {
   title: string
   spaceId: string
   spaceName: string
+  iconType?: "LUCIDE" | "EMOJI"
+  icon?: string | null
+  emoji?: string | null
   updatedAt: string
+  archived: boolean
+}
+
+export interface ResolvedPageMention {
+  id: string
+  title: string
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED"
+  iconType: "LUCIDE" | "EMOJI"
+  icon: string | null
+  emoji: string | null
+  spaceId: string
+  spaceName: string
   archived: boolean
 }

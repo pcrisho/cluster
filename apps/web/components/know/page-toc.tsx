@@ -56,7 +56,7 @@ export function PageToc({ items, className }: PageTocProps) {
     <nav
       aria-label={t("label")}
       className={cn(
-        "sticky top-20 hidden max-h-[calc(100vh-5rem)] overflow-y-auto xl:block",
+        "sticky top-[calc(var(--header-height)+1rem)] hidden max-h-[calc(100vh-var(--header-height)-1rem)] overflow-y-auto xl:block",
         className
       )}
     >

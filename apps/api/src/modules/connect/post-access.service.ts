@@ -164,6 +164,7 @@ export class PostAccessService {
       where: {
         organizationId: orgId,
         isActive: true,
+        learnerAccountId: null,
         OR: [
           { id: post.authorId },
           { role: { in: [UserRole.ADMIN, UserRole.MANAGER] } },

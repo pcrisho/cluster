@@ -9,6 +9,7 @@ import { principalColumn, principalOf } from "../org/principal";
 import { PrincipalService } from "../org/principal.service";
 import { usersReachedBy, type Member } from "./assignment-resolution";
 import { CourseAccessService } from "./course-access.service";
+import { PathAccessService } from "./path-access.service";
 import { toDateOnly } from "./due-date";
 import type {
   AssignmentRulesDto,
@@ -19,7 +20,9 @@ const ENTRY_INCLUDE = {
   user: {
     select: { firstName: true, lastName: true, email: true, isActive: true },
   },
-  orgNode: { select: { name: true, parentId: true, isActive: true, archivedAt: true } },
+  orgNode: {
+    select: { name: true, parentId: true, isActive: true, archivedAt: true },
+  },
   position: {
     select: { name: true, isActive: true, orgNode: { select: { name: true } } },
   },
@@ -29,20 +32,27 @@ type EntryRow = Prisma.CourseAssignmentGetPayload<{
   include: typeof ENTRY_INCLUDE;
 }>;
 
-/** Who a course is assigned to (person, area with its sub-areas, position), mandatory or not, with a due date. */
+/** What an assignment targets: a course, or a learning path (P8). */
+export type Assignable = { kind: "course" | "path"; id: string };
+
+const columnOf = (target: Assignable) =>
+  target.kind === "course" ? { courseId: target.id } : { pathId: target.id };
+
+/** Who a course or path is assigned to (person, area with its sub-areas, position), mandatory or not, with a due date. */
 @Injectable()
 export class AssignmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: CourseAccessService,
+    private readonly paths: PathAccessService,
     private readonly principals: PrincipalService,
     private readonly notifications: NotificationService,
   ) {}
 
-  async list(user: AuthenticatedUser, courseId: string) {
-    await this.access.requireCourse(user, courseId, "MANAGE");
+  async list(user: AuthenticatedUser, target: Assignable) {
+    await this.requireTarget(user, target);
     const rows = await this.prisma.courseAssignment.findMany({
-      where: { courseId },
+      where: columnOf(target),
       include: ENTRY_INCLUDE,
       orderBy: { createdAt: "asc" },
     });
@@ -54,14 +64,10 @@ export class AssignmentsService {
   async add(
     user: AuthenticatedUser,
     actor: ActorContext,
-    courseId: string,
+    target: Assignable,
     dto: CreateAssignmentDto,
   ) {
-    const { course } = await this.access.requireCourse(
-      user,
-      courseId,
-      "MANAGE",
-    );
+    const owner = await this.requireTarget(user, target);
     await this.principals.assertActive(
       user.orgId,
       dto.principalType,
@@ -70,7 +76,7 @@ export class AssignmentsService {
     const principal = principalColumn(dto.principalType, dto.principalId);
     const { before, row } = await this.prisma.$transaction(async (tx) => {
       const existing = await tx.courseAssignment.findFirst({
-        where: { courseId, ...principal },
+        where: { ...columnOf(target), ...principal },
       });
       const saved = existing
         ? await tx.courseAssignment.update({
@@ -80,7 +86,7 @@ export class AssignmentsService {
           })
         : await tx.courseAssignment.create({
             data: {
-              courseId,
+              ...columnOf(target),
               ...principal,
               ...rules(dto),
               createdById: user.id,
@@ -98,11 +104,11 @@ export class AssignmentsService {
     });
     const org = await this.organization(user.orgId);
     if (
-      course.status === CourseStatus.PUBLISHED &&
+      owner.status === CourseStatus.PUBLISHED &&
       row.mandatory &&
       !before?.mandatory
     ) {
-      await this.notifyReached(course, [row], org.members, org.parentOf);
+      await this.notifyReached(owner, [row], org.members, org.parentOf);
     }
     return this.toEntry(row, org);
   }
@@ -113,7 +119,7 @@ export class AssignmentsService {
     assignmentId: string,
     dto: AssignmentRulesDto,
   ) {
-    const { before, course } = await this.requireAssignment(user, assignmentId);
+    const { before, owner } = await this.requireAssignment(user, assignmentId);
     const row = await this.prisma.$transaction(async (tx) => {
       const saved = await tx.courseAssignment.update({
         where: { id: assignmentId },
@@ -125,11 +131,11 @@ export class AssignmentsService {
     });
     const org = await this.organization(user.orgId);
     if (
-      course.status === CourseStatus.PUBLISHED &&
+      owner.status === CourseStatus.PUBLISHED &&
       row.mandatory &&
       !before.mandatory
     ) {
-      await this.notifyReached(course, [row], org.members, org.parentOf);
+      await this.notifyReached(owner, [row], org.members, org.parentOf);
     }
     return this.toEntry(row, org);
   }
@@ -146,22 +152,26 @@ export class AssignmentsService {
     });
   }
 
-  /** On a course's first publish, everyone its mandatory assignments reach hears about it. */
-  async notifyOnFirstPublish(course: {
-    id: string;
-    title: string;
-    organizationId: string;
-  }) {
+  /** On a course's or path's first publish, everyone its mandatory assignments reach hears about it. */
+  async notifyOnFirstPublish(
+    kind: Assignable["kind"],
+    owner: { id: string; title: string; organizationId: string },
+  ) {
     const rows = await this.prisma.courseAssignment.findMany({
-      where: { courseId: course.id, mandatory: true },
+      where: { ...columnOf({ kind, id: owner.id }), mandatory: true },
     });
     if (rows.length === 0) return;
-    const org = await this.organization(course.organizationId);
-    await this.notifyReached(course, rows, org.members, org.parentOf);
+    const org = await this.organization(owner.organizationId);
+    await this.notifyReached(
+      { ...owner, kind },
+      rows,
+      org.members,
+      org.parentOf,
+    );
   }
 
   private async notifyReached(
-    course: { id: string; title: string },
+    owner: { kind: Assignable["kind"]; id: string; title: string },
     rows: CourseAssignment[],
     members: Member[],
     parentOf: Map<string, string | null>,
@@ -169,15 +179,32 @@ export class AssignmentsService {
     const userIds = [
       ...new Set(rows.flatMap((row) => usersReachedBy(row, members, parentOf))),
     ];
-    await bestEffort("notify course assignment", () =>
+    const path = owner.kind === "path";
+    await bestEffort("notify assignment", () =>
       this.notifications.notifyMany(userIds, {
-        type: "grow:course:assigned",
-        // Notification titles hold 200 characters; course titles up to 200.
-        title: `You were assigned ${course.title}`.slice(0, 200),
-        link: `/grow/courses/${course.id}`,
-        payload: { params: { course: course.title } },
+        type: path ? "grow:path:assigned" : "grow:course:assigned",
+        // Notification titles hold 200 characters; course and path titles up to 200.
+        title: `You were assigned ${owner.title}`.slice(0, 200),
+        link: path ? `/grow/paths/${owner.id}` : `/grow/courses/${owner.id}`,
+        payload: {
+          params: path ? { path: owner.title } : { course: owner.title },
+        },
       }),
     );
+  }
+
+  /** The course or path, which the user must be able to manage. */
+  private async requireTarget(user: AuthenticatedUser, target: Assignable) {
+    if (target.kind === "course") {
+      const { course } = await this.access.requireCourse(
+        user,
+        target.id,
+        "MANAGE",
+      );
+      return { ...course, kind: target.kind };
+    }
+    const { path } = await this.paths.requirePath(user, target.id, "MANAGE");
+    return { ...path, kind: target.kind };
   }
 
   private async requireAssignment(
@@ -185,22 +212,34 @@ export class AssignmentsService {
     assignmentId: string,
   ) {
     const before = await this.prisma.courseAssignment.findFirst({
-      where: { id: assignmentId, course: { organizationId: user.orgId } },
+      where: {
+        id: assignmentId,
+        OR: [
+          { course: { organizationId: user.orgId } },
+          { path: { organizationId: user.orgId } },
+        ],
+      },
     });
     if (!before) throw new NotFoundException("Assignment not found");
-    const { course } = await this.access.requireCourse(
+    const owner = await this.requireTarget(
       user,
-      before.courseId,
-      "MANAGE",
+      before.courseId
+        ? { kind: "course", id: before.courseId }
+        : { kind: "path", id: before.pathId! },
     );
-    return { before, course };
+    return { before, owner };
   }
 
   /** Active members with their area and position, and the area tree: enough to expand assignments to people. */
   private async organization(orgId: string) {
     const [users, nodes] = await Promise.all([
       this.prisma.user.findMany({
-        where: { organizationId: orgId, isActive: true },
+        // Assignments never reach external learners (docs/specs/grow/public-courses E8).
+        where: {
+          organizationId: orgId,
+          isActive: true,
+          learnerAccountId: null,
+        },
         select: {
           id: true,
           profile: { select: { orgNodeId: true, positionId: true } },
@@ -252,6 +291,7 @@ export class AssignmentsService {
     const values = (a: CourseAssignment | null) =>
       a && {
         courseId: a.courseId,
+        pathId: a.pathId,
         userId: a.userId,
         orgNodeId: a.orgNodeId,
         positionId: a.positionId,

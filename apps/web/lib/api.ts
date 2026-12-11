@@ -28,6 +28,8 @@ type AuthUser = {
   /** The language the app is shown in: `locale`, else the organization's, else the instance's. */
   effectiveLocale: Locale
   isSuperAdmin: boolean
+  /** An external learner (docs/specs/grow/public-courses E8): GROW only, one organization at a time. */
+  isExternal: boolean
   organizationId: string
   /** `timezone` is IANA: every instant is shown in it; `locale` is the language of members with no choice (null = the instance's); `logoUrl` is a storage key. */
   organization: {
@@ -45,6 +47,8 @@ type AuthUser = {
     memberProfileEditing: boolean
     /** Main-node isolation is in effect: the instance allows it and the organization turned it on. */
     isolated: boolean
+    /** KNOW comments are enabled for this organization (instance allows it and org turned it on). */
+    knowCommentsEnabled: boolean
   }
   /** Effective modules: enabled by the instance and by the organization. */
   modules: ModuleKey[]
@@ -181,7 +185,10 @@ async function send(url: string, init: RequestInit): Promise<Response> {
 }
 
 /** The answer to a call, with the one session refresh a 401 may need. The caller reads the errors. */
-async function requestResponse(path: string, options: RequestInit = {}): Promise<Response> {
+async function requestResponse(
+  path: string,
+  options: RequestInit = {}
+): Promise<Response> {
   const isFormData = options.body instanceof FormData
 
   const headers: Record<string, string> = {

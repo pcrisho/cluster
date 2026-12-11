@@ -64,6 +64,10 @@ export class CreatePostDto {
   @IsOptional()
   restricted?: boolean
 
+  @IsBoolean()
+  @IsOptional()
+  commentsEnabled?: boolean
+
   @IsArray()
   @IsOptional()
   @ArrayMaxSize(50)

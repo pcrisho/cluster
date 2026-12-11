@@ -1,8 +1,10 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { CourseStatus } from "@prisma/client";
+import { contactEmail } from "../../common/contact-email";
 import type { AuthenticatedUser } from "../../common/decorators";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
+  assignmentsOf,
   byUrgency,
   derivedState,
   effectiveDue,
@@ -17,6 +19,7 @@ import type { ReportQuery } from "./dto/report.dto";
 import { dashboardOf } from "./report-dashboard";
 import { complianceByMainNode } from "./report-main-nodes";
 import { subtreeOf } from "../org/org-tree";
+import { pathRows } from "./report-paths";
 import { reportScope } from "./report-scope";
 import { progressOf } from "./step-order";
 
@@ -65,6 +68,61 @@ export class ReportsService {
     const { rows, parentOf, activeMainNodeIds } = await this.rows(user, {});
     return {
       items: complianceByMainNode(rows, activeMainNodeIds, parentOf),
+    };
+  }
+
+  /**
+   * Learning-path compliance (P3): one row per person and published path a mandatory path assignment
+   * reaches them with, from the course rows. Takes the area, position, text, path and status filters.
+   */
+  async paths(user: AuthenticatedUser, query: ReportQuery) {
+    const { rows, members, parentOf, timeZone, today } = await this.rows(user, {
+      ...query,
+      courseId: undefined,
+      pathId: undefined,
+      status: undefined,
+      scope: "assigned",
+    });
+    const paths = await this.prisma.learningPath.findMany({
+      where: {
+        organizationId: user.orgId,
+        status: CourseStatus.PUBLISHED,
+        ...(query.pathId && { id: query.pathId }),
+      },
+      select: {
+        id: true,
+        title: true,
+        assignments: true,
+        courses: {
+          where: { course: { status: CourseStatus.PUBLISHED } },
+          select: { courseId: true },
+        },
+      },
+      orderBy: { title: "asc" },
+    });
+    const all = pathRows(
+      paths.map((p) => ({
+        ...p,
+        courseIds: p.courses.map((c) => c.courseId),
+      })),
+      members,
+      rows,
+      parentOf,
+      timeZone,
+      today,
+    ).sort(reportOrder(query.sort ?? "status", query.order ?? "asc"));
+    const statuses = query.status ? new Set<string>(query.status) : null;
+    const filtered = statuses ? all.filter((r) => statuses.has(r.state)) : all;
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 50;
+    return {
+      rows: filtered.slice((page - 1) * pageSize, page * pageSize),
+      total: filtered.length,
+      page,
+      pageSize,
+      summary: Object.fromEntries(
+        STATES.map((s) => [s, all.filter((r) => r.state === s).length]),
+      ) as Record<DerivedState, number>,
     };
   }
 
@@ -143,6 +201,19 @@ export class ReportsService {
       : null;
     const positionIds = query.positionId ? new Set(query.positionId) : null;
     const courseIds = query.courseId ? new Set(query.courseId) : null;
+    const pathCourseIds = query.pathId
+      ? new Set(
+          (
+            await this.prisma.learningPathCourse.findMany({
+              where: {
+                pathId: query.pathId,
+                path: { organizationId: orgId },
+              },
+              select: { courseId: true },
+            })
+          ).map((c) => c.courseId),
+        )
+      : null;
     const statuses = query.status ? new Set<string>(query.status) : null;
     const text = query.q?.trim().toLowerCase();
 
@@ -154,6 +225,8 @@ export class ReportsService {
           firstName: true,
           lastName: true,
           email: true,
+          externalEmail: true,
+          learnerAccountId: true,
           profile: {
             select: {
               orgNodeId: true,
@@ -167,16 +240,23 @@ export class ReportsService {
       .map((u) => ({
         userId: u.id,
         name: `${u.firstName} ${u.lastName}`,
-        email: u.email,
+        email: contactEmail(u),
+        external: u.learnerAccountId !== null,
         orgNodeId: u.profile?.orgNodeId ?? null,
         positionId: u.profile?.positionId ?? null,
         assignmentChangedAt: u.profile?.assignmentChangedAt ?? null,
       }))
+      // An area manager never sees externals: they belong to no area (the explicit check keeps it so if one ever does).
       .filter(
-        (m) => scope.all || (m.orgNodeId && scope.nodeIds.has(m.orgNodeId)),
+        (m) =>
+          scope.all ||
+          (!m.external && m.orgNodeId && scope.nodeIds.has(m.orgNodeId)),
       );
     const members = scopedMembers.filter(
       (m) =>
+        (!query.audience ||
+          query.audience === "all" ||
+          m.external === (query.audience === "externals")) &&
         (!inArea || (m.orgNodeId && inArea.has(m.orgNodeId))) &&
         (!positionIds ||
           (m.positionId !== null && positionIds.has(m.positionId))) &&
@@ -200,14 +280,20 @@ export class ReportsService {
         title: true,
         status: true,
         assignments: true,
+        pathLinks: {
+          where: { path: { status: CourseStatus.PUBLISHED } },
+          select: { path: { select: { assignments: true } } },
+        },
         steps: {
           select: { id: true, position: true, required: true, type: true },
         },
       },
     });
-    const courses = courseIds
-      ? scopedCourses.filter((course) => courseIds.has(course.id))
-      : scopedCourses;
+    const courses = scopedCourses.filter(
+      (course) =>
+        (!courseIds || courseIds.has(course.id)) &&
+        (!pathCourseIds || pathCourseIds.has(course.id)),
+    );
     const enrollments = await this.prisma.enrollment.findMany({
       where: {
         courseId: { in: courses.map((c) => c.id) },
@@ -246,7 +332,7 @@ export class ReportsService {
     const rows = courses.flatMap((course) =>
       members.flatMap((m) => {
         const due = effectiveDue(
-          course.assignments.filter((a) => reaches(a, m, parentOf)),
+          assignmentsOf(course).filter((a) => reaches(a, m, parentOf)),
           m.assignmentChangedAt,
           org.timezone,
         );
@@ -257,6 +343,7 @@ export class ReportsService {
             userId: m.userId,
             name: m.name,
             email: m.email,
+            external: m.external,
             area: m.orgNodeId
               ? { id: m.orgNodeId, name: nodeName.get(m.orgNodeId) ?? "" }
               : null,
@@ -278,6 +365,7 @@ export class ReportsService {
             ),
             dueAt: due.dueAt,
             completedAt: enrollment?.completedAt ?? null,
+            started: !!enrollment,
             ...quizResults(enrollment?.attempts ?? []),
             certificateCode:
               certificateOf.get(`${course.id}:${m.userId}`) ?? null,
@@ -296,6 +384,7 @@ export class ReportsService {
       today,
       timeZone: org.timezone,
       parentOf,
+      members,
       activeMainNodeIds: nodes
         .filter(
           (n) =>
@@ -305,6 +394,26 @@ export class ReportsService {
         )
         .map((n) => n.id),
       filters: {
+        // Empty for an area manager: they never see externals, so there is nothing to choose.
+        audiences: scope.all ? ["all", "employees", "externals"] : [],
+        paths: (
+          await this.prisma.learningPath.findMany({
+            where: {
+              organizationId: orgId,
+              status: {
+                in: all
+                  ? [CourseStatus.PUBLISHED, CourseStatus.ARCHIVED]
+                  : [CourseStatus.PUBLISHED],
+              },
+            },
+            select: { id: true, title: true, status: true },
+            orderBy: { title: "asc" },
+          })
+        ).map((path) => ({
+          id: path.id,
+          name: path.title,
+          archived: path.status === CourseStatus.ARCHIVED,
+        })),
         courses: scopedCourses
           .map((course) => ({
             id: course.id,
@@ -314,7 +423,11 @@ export class ReportsService {
           .sort((a, b) => a.name.localeCompare(b.name)),
         areas: nodes
           .filter((node) => scope.all || scope.nodeIds.has(node.id))
-          .map((node) => ({ id: node.id, name: node.name, main: node.parentId === null }))
+          .map((node) => ({
+            id: node.id,
+            name: node.name,
+            main: node.parentId === null,
+          }))
           .sort((a, b) => a.name.localeCompare(b.name)),
         positions: positions
           .filter((position) =>

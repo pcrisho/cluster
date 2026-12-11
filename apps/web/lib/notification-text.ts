@@ -17,6 +17,13 @@ function paramsOf(payload: unknown): Params | null {
   return params && typeof params === "object" ? (params as Params) : null
 }
 
+const MENTION_TOKEN_RE = /@\[([^\]\n]{1,120})\]\(([0-9a-fA-F-]{36})\)/g
+
+function cleanNotificationBody(body: string | null): string | null {
+  if (!body) return body
+  return body.replace(MENTION_TOKEN_RE, "@$1")
+}
+
 /**
  * Title and body in the reader's language when the type is known and carries its values;
  * otherwise the English text the API stored. Bodies are people's content, except a
@@ -28,10 +35,11 @@ export function notificationText(
 ): { title: string; body: string | null } {
   const key = notificationKey(n.type)
   const params = paramsOf(n.payload)
-  if (!params || !catalog.has(key)) return { title: n.title, body: n.body }
+  const cleanBody = cleanNotificationBody(n.body)
+  if (!params || !catalog.has(key)) return { title: n.title, body: cleanBody }
   const bodyKey = `${key}_body`
   return {
     title: catalog.t(key, params),
-    body: catalog.has(bodyKey) ? catalog.t(bodyKey, params) : n.body,
+    body: catalog.has(bodyKey) ? catalog.t(bodyKey, params) : cleanBody,
   }
 }

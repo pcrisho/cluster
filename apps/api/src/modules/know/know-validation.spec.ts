@@ -1,8 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import {
-  assertIconFields,
-  assertPageContent,
-} from "./know-validation";
+import { assertIconFields, assertPageContent } from "./know-validation";
 
 describe("assertPageContent", () => {
   it("accepts a document the shared editor schema accepts", () => {
@@ -27,6 +24,40 @@ describe("assertPageContent", () => {
     expect(() => assertPageContent(bad, "org-1")).toThrow(BadRequestException);
     expect(() => assertPageContent(bad, "org-1")).toThrow(
       'Invalid document at content[0]: unknown node type "evil"',
+    );
+  });
+
+  it("accepts a valid embed and rejects one with a provider that does not match its URL", () => {
+    const embed = (provider: string) => ({
+      type: "doc",
+      content: [
+        {
+          type: "embed",
+          attrs: { provider, url: "https://youtu.be/dQw4w9WgXcQ" },
+        },
+      ],
+    });
+    expect(() => assertPageContent(embed("youtube"), "org-1")).not.toThrow();
+    expect(() => assertPageContent(embed("vimeo"), "org-1")).toThrow(
+      BadRequestException,
+    );
+    expect(() => assertPageContent(embed("vimeo"), "org-1")).toThrow(
+      "Invalid document at content[0].attrs.provider",
+    );
+  });
+
+  it("rejects an embed with an arbitrary iframe URL", () => {
+    const bad = {
+      type: "doc",
+      content: [
+        {
+          type: "embed",
+          attrs: { provider: "youtube", url: "javascript:alert(1)" },
+        },
+      ],
+    };
+    expect(() => assertPageContent(bad, "org-1")).toThrow(
+      "Invalid document at content[0].attrs.url",
     );
   });
 

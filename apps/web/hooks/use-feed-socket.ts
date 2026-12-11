@@ -3,10 +3,62 @@
 import { useEffect, useInsertionEffect, useRef, useState } from "react"
 import { io, type Socket } from "socket.io-client"
 
-import type { Liker } from "@/lib/connect-api"
+import type {
+  Author,
+  Liker,
+  PostCommentReaction,
+} from "@/lib/connect-api"
 import { reconnectWhileSignedIn, socketAuth } from "@/lib/socket-auth"
 
 const SOCKET_URL = process.env.NEXT_PUBLIC_WS_URL || "http://localhost:3001"
+
+export interface RealtimePostCommentEvent {
+  id: string
+  postId: string
+  parentId: string | null
+  body: string
+  authorId: string
+  author: Author
+  editedAt: string | null
+  createdAt: string
+  updatedAt: string
+  reactions: PostCommentReaction[]
+}
+
+export interface CommentCreatedEvent {
+  postId: string
+  commentId: string
+  authorId: string
+  commentsCount: number
+  comment: RealtimePostCommentEvent
+}
+
+export interface CommentUpdatedEvent {
+  postId: string
+  commentId: string
+  parentId: string | null
+  body: string
+  editedAt: string
+}
+
+export interface CommentDeletedEvent {
+  postId: string
+  commentId: string
+  parentId: string | null
+  commentsCount: number
+}
+
+export interface CommentReactedEvent {
+  postId: string
+  commentId: string
+  parentId: string | null
+  reactions: PostCommentReaction[]
+}
+
+export interface PostUpdatedEvent {
+  postId: string
+  commentsEnabled: boolean
+}
 
 interface FeedSocketOptions {
   onPostCreated?: (data: {
@@ -15,6 +67,7 @@ interface FeedSocketOptions {
     authorId: string
     authorName: string
   }) => void
+  onPostUpdated?: (data: PostUpdatedEvent) => void
   onPostLiked?: (data: {
     postId: string
     userId: string
@@ -22,11 +75,10 @@ interface FeedSocketOptions {
     likesCount: number
     recentLikers: Liker[]
   }) => void
-  onCommentCreated?: (data: {
-    postId: string
-    commentId: string
-    authorId: string
-  }) => void
+  onCommentCreated?: (data: CommentCreatedEvent) => void
+  onCommentUpdated?: (data: CommentUpdatedEvent) => void
+  onCommentDeleted?: (data: CommentDeletedEvent) => void
+  onCommentReacted?: (data: CommentReactedEvent) => void
 }
 
 export function useFeedSocket(options: FeedSocketOptions) {
@@ -72,6 +124,10 @@ export function useFeedSocket(options: FeedSocketOptions) {
       }
     )
 
+    socket.on("connect:post:updated", (data: PostUpdatedEvent) => {
+      optionsRef.current.onPostUpdated?.(data)
+    })
+
     socket.on(
       "connect:post:liked",
       (data: {
@@ -85,12 +141,21 @@ export function useFeedSocket(options: FeedSocketOptions) {
       }
     )
 
-    socket.on(
-      "connect:comment:created",
-      (data: { postId: string; commentId: string; authorId: string }) => {
-        optionsRef.current.onCommentCreated?.(data)
-      }
-    )
+    socket.on("connect:comment:created", (data: CommentCreatedEvent) => {
+      optionsRef.current.onCommentCreated?.(data)
+    })
+
+    socket.on("connect:comment:updated", (data: CommentUpdatedEvent) => {
+      optionsRef.current.onCommentUpdated?.(data)
+    })
+
+    socket.on("connect:comment:deleted", (data: CommentDeletedEvent) => {
+      optionsRef.current.onCommentDeleted?.(data)
+    })
+
+    socket.on("connect:comment:reacted", (data: CommentReactedEvent) => {
+      optionsRef.current.onCommentReacted?.(data)
+    })
 
     return () => {
       socket.disconnect()

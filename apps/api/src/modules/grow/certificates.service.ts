@@ -5,10 +5,12 @@ import { audit } from "../../common/audit.helper";
 import { bestEffort } from "../../common/best-effort";
 import type { AuthenticatedUser } from "../../common/decorators";
 import { loadInstanceSettings } from "../../common/instance-settings";
+import { publicSwitchesOn } from "../../common/public-course";
 import { accentOf, effectiveSeeds } from "../../common/theme";
 import { PrismaService } from "../../prisma/prisma.service";
 import { SystemPrismaService } from "../../prisma/system-prisma.service";
 import { StorageService } from "../storage/storage.service";
+import { publicLogoUrl } from "../org/public-logo";
 import { NotificationService } from "../notification/notification.service";
 import {
   formatCode,
@@ -155,12 +157,29 @@ export class CertificatesService {
       ? await this.system.certificate.findUnique({ where: { code } })
       : null;
     if (!cert) throw new NotFoundException("Certificate not found");
+    const [org, settings] = await Promise.all([
+      this.system.organization.findUniqueOrThrow({
+        where: { id: cert.organizationId },
+        select: {
+          logoUrl: true,
+          isActive: true,
+          enabledModules: true,
+          publicCoursesEnabled: true,
+        },
+      }),
+      loadInstanceSettings(this.system),
+    ]);
     return {
       recipientName: cert.recipientName,
       courseTitle: cert.courseTitle,
       organizationName: cert.organizationName,
       issuedOn: toDateOnly(cert.issuedOn),
       code: formatCode(cert.code),
+      // Only while the public logo is served (docs/specs/grow/public-courses E12), so the link never 404s.
+      organizationLogoUrl:
+        org.logoUrl && publicSwitchesOn(org, settings)
+          ? publicLogoUrl(cert.organizationId)
+          : null,
     };
   }
 }

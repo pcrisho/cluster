@@ -44,13 +44,14 @@ export const PageCreate = Extension.create<PageCreateOptions>({
       new Plugin({
         key: pageCreatePluginKey,
         props: {
-          handleTextInput(view, from, to, text) {
+          handleTextInput(view, from, _to, text) {
             if (text !== "]") return false
 
             const $from = view.state.doc.resolve(from)
-            const parentStart = $from.before()
+            if ($from.parent.type.name === "codeBlock") return false
+            const blockStart = $from.start()
             const before = view.state.doc.textBetween(
-              parentStart,
+              blockStart,
               from,
               "\n",
               "\n"
@@ -60,13 +61,14 @@ export const PageCreate = Extension.create<PageCreateOptions>({
             // typed one is the second, and swallowing it leaves no stray `]`.
             const match = /\[\[([^[\]]+)\]$/.exec(before)
             if (!match) return false
-            const title = match[1]
-            const triggerFrom = parentStart + match.index
+            const title = match[1].trim()
+            if (!title) return false
+            const triggerFrom = blockStart + match.index
             const triggerTo = from
 
             queueMicrotask(() => {
               opts.onCreate({
-                proposedTitle: title.trim(),
+                proposedTitle: title,
                 editor,
                 triggerRange: { from: triggerFrom, to: triggerTo },
               })

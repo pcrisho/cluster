@@ -5,15 +5,6 @@
   "components/connect/celebrations-banner.tsx": {
     "loader": 2
   },
-  "components/connect/inline-comments.tsx": {
-    "pixelText": 1,
-    "loader": 2
-  },
-  "components/connect/post-detail-dialog.tsx": {
-    "palette": 5,
-    "pixelText": 2,
-    "loader": 2
-  },
   "components/know/create-space-dialog.tsx": {
     "loader": 2
   },

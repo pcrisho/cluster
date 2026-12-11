@@ -1,6 +1,6 @@
 // Deletes the auth rows nothing needs any more: sessions past their absolute expiry, used or expired challenges and
 // links, throttle rows whose window, lock and lock level are over, and auth events older than the retention
-// (AUTH_EVENTS_RETENTION_DAYS, default 365). Dry run unless --apply. Runs as the system role (DATABASE_SYSTEM_URL).
+// (AUTH_EVENTS_RETENTION_DAYS, default 365), and learner sign-ups never confirmed. Dry run unless --apply. Runs as the system role (DATABASE_SYSTEM_URL).
 //   dev: pnpm --filter @cluster/api auth:sweep [--apply]   server: docker compose exec api node dist/scripts/sweep-auth.js [--apply]
 import {
   DEFAULT_EVENTS_RETENTION_DAYS,
@@ -26,6 +26,7 @@ async function main() {
       links: "password_links",
       throttle: "login_throttle",
       events: `auth_events (older than ${eventsRetentionDays} days)`,
+      learners: "learner_accounts never confirmed (and their member rows)",
     };
     for (const [key, table] of Object.entries(tables))
       console.log(`${table}: ${counts[key as keyof typeof counts]}`);

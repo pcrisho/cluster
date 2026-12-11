@@ -207,6 +207,35 @@ export function decodeState(bytes: Uint8Array): Y.Doc {
   return doc
 }
 
+/** Writes `title` into the "title" fragment (one paragraph), the same way for every kind. */
+export function writeTitle(doc: Y.Doc, title: string): void {
+  checkTitle(title)
+  const titleJson = {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: title ? [{ type: "text", text: title }] : undefined,
+      },
+    ],
+  }
+  checkTitleDoc(titleJson)
+  prosemirrorJSONToYXmlFragment(
+    titleSchema,
+    titleJson,
+    doc.getXmlFragment("title")
+  )
+}
+
+/** The plain text of the "title" fragment; throws InvalidContentError when it is not one line. */
+export function readTitle(doc: Y.Doc): string {
+  const titleJson = yXmlFragmentToProsemirrorJSON(doc.getXmlFragment("title"))
+  checkTitleDoc(titleJson)
+  const title = ProseMirrorNode.fromJSON(titleSchema, titleJson).textContent
+  checkTitle(title)
+  return title
+}
+
 function checkTitle(title: string): void {
   // Same rule as the API: one line, at most 200 characters.
   if (

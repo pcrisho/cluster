@@ -87,6 +87,16 @@
       "activity": {
         "title": "Activity",
         "description": "Recent changes made by admins and managers in your organization."
+      },
+      "publicCourse": {
+        "title": "Course",
+        "description": "A course you can sign up for and take online."
+      },
+      "learners": {
+        "title": "Learners"
+      },
+      "externals": {
+        "title": "External participants"
       }
     }
   },
@@ -169,6 +179,7 @@
       "SPREADSHEET_TYPE_UNSUPPORTED": "Only Excel workbooks (.xlsx) can be imported.",
       "SPREADSHEET_TOO_LARGE": "Workbooks can be up to 5 MB.",
       "GRADES_INCOMPLETE": "Score every written answer, and only those.",
+      "DOCUMENT_MOVE_OTHER_SPACE": "A file can only move to a page of its own space.",
       "PAGE_PARENT_INVALID": "A page can't go there. Choose another parent page.",
       "TAG_TAKEN": "This tag already exists.",
       "COLLAB_UNAVAILABLE": "Live editing is unavailable. Try again in a moment.",
@@ -199,6 +210,15 @@
       "EMPLOYEE_CODE_TAKEN": "Another member already has this employee code.",
       "DATE_IN_FUTURE": "The date can't be in the future.",
       "ISOLATION_NOT_ALLOWED": "The instance doesn't allow isolating main nodes. Ask the instance administrator.",
+      "KNOW_COMMENTS_NOT_ALLOWED": "The instance doesn't allow comments in KNOW. Ask the instance administrator.",
+      "PUBLIC_COURSES_NOT_ALLOWED": "The instance doesn't allow public courses. Ask the instance administrator.",
+      "COURSE_NOT_PUBLIC_ELIGIBLE": "A restricted course can't be public. Turn off restricted access first.",
+      "KNOW_COMMENTS_DISABLED": "Comments are turned off in KNOW.",
+      "POST_COMMENTS_DISABLED": "Comments are turned off on this post.",
+      "COMMENT_MAX_DEPTH": "Replies can only be nested one level deep.",
+      "PAGE_DISABLED": "Comments are turned off on this page.",
+      "SPACE_DISABLED": "Comments are turned off in this space.",
+      "PAGE_ARCHIVED": "Archived pages are read-only.",
       "ISOLATION_IN_USE": "Some organizations still isolate their main nodes. Turn that off in each of them first.",
       "ISOLATION_MODULES": "Turn off LIFE before isolating the main nodes.",
       "ISOLATION_OPEN_SPACE": "Only people who see every main node (administrators, moderators and course managers) can open a space to all of them.",
@@ -211,6 +231,15 @@
       "INVALID_LIFETIME": "That lifetime is not offered.",
       "ACCESS_SELF": "To change your own password, use your account.",
       "MEMBER_INACTIVE": "This member is deactivated.",
+      "EXTERNAL_NOT_ALLOWED": "This isn't available to external learners.",
+      "LEARNER_SIGNUP_CLOSED": "Sign-up for this course is closed right now.",
+      "EXTERNAL_CAP_REACHED": "This organization isn't taking new learners right now.",
+      "EXTERNAL_NOT_FOUND": "This external learner isn't in your organization.",
+      "LEARNER_NOT_FOUND": "This learner account doesn't exist.",
+      "EXTERNAL_REMOVED": "You were removed from this organization, so you can't join its courses.",
+      "EXTERNAL_ONLY": "Public courses of other organizations are for learner accounts. Sign up with another email.",
+      "LEARNER_NO_ORGANIZATION": "Your learner account doesn't belong to any active organization.",
+      "CAPTCHA_FAILED": "We couldn't verify you're not a robot. Try again.",
       "EXPORT_EMPTY": "Nobody in this area is waiting for access{skipped, plural, =0 {.} one {: # person already set their password.} other {: # people already set their password.}}",
       "EXPORT_TOO_LARGE": "A password file holds at most 500 people. Export a smaller area or use links.",
       "MAIL_DISABLED": "E-mail is off on this instance, so nothing can be sent.",
@@ -219,7 +248,20 @@
       "IMPORT_HEADERS": "The header row doesn't match the template. Download the template and keep its column names.",
       "IMPORT_INVALID": "The file has errors, so nothing was imported.",
       "IMPORT_CONFLICT": "The data changed while the import was running. Nothing was imported; the file is checked again.",
-      "LESSON_FILE_IN_USE": "A file already belongs to another lesson."
+      "LESSON_FILE_IN_USE": "A file already belongs to another lesson.",
+      "PAGE_NOT_DOCUMENT": "This page is a whiteboard, so it has no text to export or versions.",
+      "WHITEBOARD_NOT_IN_PAGE": "This whiteboard belongs to another page.",
+      "WHITEBOARD_IMAGE_TOO_LARGE": "Images on a whiteboard can be up to {maxMb} MB.",
+      "WHITEBOARD_IMAGE_TYPE_UNSUPPORTED": "Only PNG, JPEG, WebP and GIF images can go on a whiteboard.",
+      "WHITEBOARD_PREVIEW_INVALID": "The whiteboard preview couldn't be saved.",
+      "COURSE_LOCKED": "Complete “{title}” first.",
+      "PREREQUISITE_CYCLE": "That would make a course require itself. Check its prerequisites and the order of its paths.",
+      "PREREQUISITE_INVALID": "A course can’t require itself, and it can require 20 courses at most.",
+      "PATH_EMPTY": "Add a published course before publishing the path.",
+      "PATH_COURSE_NOT_PUBLISHED": "Publish the path’s draft courses first.",
+      "PATH_COURSES_INVALID": "Some of these courses no longer exist. Reload and try again.",
+      "PATH_PUBLISHED": "A published path can’t be deleted. Archive it instead.",
+      "PATH_STATE": "This path changed in the meantime. Reload and try again."
     }
   },
   "timeZonePicker": {
@@ -252,7 +294,9 @@
       "instance": "Instance",
       "label": "Settings",
       "activity": "Activity",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "learners": "Learners",
+      "externals": "External participants"
     },
     "password": {
       "updated": "Password updated",
@@ -654,7 +698,11 @@
       "activityDescription": "What changed in your organization, and who did it.",
       "appearanceTitle": "Appearance",
       "appearanceDescription": "How Cluster looks for your members.",
-      "mainNodesDescription": "Top-level areas: your organization’s own and the external ones (clients, partners). Select one to see its manager, positions and people."
+      "mainNodesDescription": "Top-level areas: your organization’s own and the external ones (clients, partners). Select one to see its manager, positions and people.",
+      "learnersTitle": "Learners",
+      "learnersDescription": "Accounts of people who signed up for public courses, in every organization. Blocking one signs them out everywhere.",
+      "externalsTitle": "External participants",
+      "externalsDescription": "People outside your organization who joined its public courses."
     },
     "profile": {
       "addPhoto": "Add a profile photo",
@@ -674,7 +722,8 @@
       "bio": "Bio",
       "bioPlaceholder": "Tell your team about yourself…",
       "changePhoto": "Change photo",
-      "managedByOrg": "Your organization manages your name, photo, phone and bio. To change them, ask an administrator."
+      "managedByOrg": "Your organization manages your name, photo, phone and bio. To change them, ask an administrator.",
+      "learner": "Learner"
     },
     "organization": {
       "updated": "Organization updated",
@@ -712,6 +761,13 @@
       "personalData": "Personal data",
       "memberProfileEditing": "Members can edit their personal data",
       "memberProfileEditingHint": "Name, photo, phone and bio. When off, only administrators change them; language and privacy settings stay with each person.",
+      "knowComments": {
+        "title": "Knowledge base comments",
+        "label": "Allow comments on KNOW pages",
+        "hint": "Members can leave inline comments and discussion threads on pages they can read. Turning this off hides comments without deleting them.",
+        "blockedInstance": "The instance administrator has turned off KNOW comments for the whole installation.",
+        "updated": "KNOW comments setting updated"
+      },
       "isolation": {
         "title": "Main nodes",
         "description": "Main nodes are the top-level areas of the organization chart.",
@@ -727,6 +783,13 @@
         "offBody": "Every main node will see the others again.",
         "offConfirm": "Stop isolating",
         "updated": "Main-node isolation updated"
+      },
+      "publicCourses": {
+        "title": "Public courses",
+        "label": "Public courses",
+        "hint": "Course managers may make a course public: anyone with its link can see it and sign up to take it.",
+        "pauseLabel": "Pause external sign-up",
+        "pauseHint": "Public courses stay visible, but nobody new can join them. People who already joined keep their access."
       }
     },
     "activity": {
@@ -739,7 +802,8 @@
         "Organization": {
           "UPDATE": "updated the organization settings",
           "SET_THEMING": "changed whether the organization can customize its theme",
-          "SET_ISOLATION": "changed whether the main nodes are isolated"
+          "SET_ISOLATION": "changed whether the main nodes are isolated",
+          "SET_KNOW_COMMENTS": "changed whether comments are enabled in KNOW"
         },
         "OrgNode": {
           "CREATE": "created an area",
@@ -784,6 +848,9 @@
         "PageVersion": {
           "CREATE": "saved a page version"
         },
+        "PageComment": {
+          "DELETE": "removed a page comment"
+        },
         "Document": {
           "CREATE": "added a document",
           "UPDATE": "edited a document",
@@ -812,7 +879,13 @@
           "ISSUE": "issued a certificate"
         },
         "InstanceSettings": {
-          "SET_NODE_ISOLATION": "changed whether organizations can isolate their main nodes"
+          "SET_NODE_ISOLATION": "changed whether organizations can isolate their main nodes",
+          "SET_KNOW_COMMENTS": "changed whether organizations can enable comments in KNOW",
+          "SET_PUBLIC_COURSES": "changed the public courses settings of the instance"
+        },
+        "LearnerAccount": {
+          "BLOCK": "blocked a learner account",
+          "UNBLOCK": "unblocked a learner account"
         }
       }
     },
@@ -1074,6 +1147,26 @@
         "CAPABILITY_MODULE_OFF": "KNOW is off in this organization, so this permission can't be granted.",
         "NO_CHANGES": "This row changes nothing."
       }
+    },
+    "externals": {
+      "search": "Search by name or email",
+      "name": "Name",
+      "joined": "Joined",
+      "status": "Status",
+      "active": "Active",
+      "removed": "Removed",
+      "actions": "Actions",
+      "remove": "Remove",
+      "removeTitle": "Remove {name}?",
+      "removeBody": "They are signed out and can no longer take this organization's courses or join it again. Their progress and certificates stay in the reports.",
+      "removedToast": "Participant removed",
+      "emptyTitle": "No external participants yet",
+      "emptyBody": "People who join one of your public courses appear here.",
+      "noMatchTitle": "No participants match",
+      "noMatchBody": "Try another name or email.",
+      "loadFailed": "Couldn't load the participants",
+      "tryAgain": "Try again",
+      "report": "See their progress"
     }
   },
   "instance": {
@@ -1127,6 +1220,11 @@
       "hint": "When on, an organization can isolate its main nodes: each one sees only its own people and structure. Turning this off is refused while any organization still isolates.",
       "isolated": "Isolated"
     },
+    "knowComments": {
+      "title": "KNOW comments",
+      "label": "Allow comments on KNOW pages",
+      "hint": "When on, organizations can enable inline comments and discussion threads on knowledge base pages. Turning this off hides comments everywhere without deleting them."
+    },
     "systemStatus": {
       "title": "System status",
       "description": "Live health of core services. Configure external alerts and scheduled backups on the host.",
@@ -1157,6 +1255,43 @@
       "uptime": "API uptime: {uptime}",
       "checkedAt": "Checked {time}",
       "healthHint": "Public endpoint: /api/v1/health"
+    },
+    "publicCourses": {
+      "title": "Public courses",
+      "allowedLabel": "Allow public courses",
+      "allowedHint": "Organizations may publish courses that anyone with the link can see and join.",
+      "signupLabel": "Open learner sign-up",
+      "signupHint": "People outside the organizations may create a learner account from a public course.",
+      "capLabel": "External participants per organization",
+      "capHint": "Most external participants one organization may have. Sign-up stops once it is reached."
+    },
+    "learners": {
+      "search": "Search by name or email",
+      "name": "Name",
+      "organizations": "Organizations",
+      "removedFrom": "{name} (removed)",
+      "none": "None",
+      "created": "Created",
+      "lastSignIn": "Last sign-in",
+      "never": "Never",
+      "status": "Status",
+      "active": "Active",
+      "blocked": "Blocked",
+      "actions": "Actions",
+      "block": "Block",
+      "unblock": "Unblock",
+      "blockTitle": "Block {name}?",
+      "blockBody": "They are signed out of every organization and can't sign in until you unblock them. Their progress and certificates stay.",
+      "unblockTitle": "Unblock {name}?",
+      "unblockBody": "They can sign in again to the organizations they belong to.",
+      "blockedToast": "Learner blocked",
+      "unblockedToast": "Learner unblocked",
+      "emptyTitle": "No learners yet",
+      "emptyBody": "People who sign up for a public course appear here.",
+      "noMatchTitle": "No learners match",
+      "noMatchBody": "Try another name or email.",
+      "loadFailed": "Couldn't load the learners",
+      "tryAgain": "Try again"
     }
   },
   "shell": {
@@ -1172,6 +1307,8 @@
       "pending": "{count, plural, one {# course pending} other {# courses pending}}"
     },
     "breadcrumb": {
+      "learners": "Learners",
+      "externals": "External participants",
       "directory": "Directory",
       "spaces": "Spaces",
       "search": "Search",
@@ -1198,15 +1335,23 @@
     },
     "commandMenu": {
       "label": "Command menu",
-      "placeholder": "Search pages or go somewhere…",
+      "placeholder": "Search pages and files or go somewhere…",
       "pages": "Pages",
       "recent": "Recent",
       "unavailable": "Search unavailable.",
       "noResults": "No results for “{query}”.",
-      "hint": "Type to search pages, or browse navigation above."
+      "hint": "Type to search pages and files, or browse navigation above.",
+      "files": "Files"
     },
     "search": {
       "label": "Search…"
+    },
+    "learner": {
+      "role": "Learner",
+      "organizations": "Your organizations",
+      "inProgress": "{count, plural, =0 {No courses in progress} one {# course in progress} other {# courses in progress}}",
+      "current": "Current",
+      "switch": "Switch"
     }
   },
   "modules": {
@@ -1359,7 +1504,38 @@
     "checkFailed": "We couldn't check this code",
     "checkFailedBody": "Try again in a moment.",
     "notFound": "Certificate not found",
-    "notFoundBody": "No certificate has the code <mono>{code}</mono>. Check it against the certificate and try again."
+    "notFoundBody": "No certificate has the code <mono>{code}</mono>. Check it against the certificate and try again.",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "copyFailed": "Couldn't copy the link"
+  },
+  "publicCourse": {
+    "logo": "Cluster",
+    "notFound": "Course not found",
+    "notFoundBody": "This course isn't public, or the link is wrong. Check it with whoever shared it.",
+    "loadFailed": "We couldn't load this course",
+    "loadFailedBody": "Try again in a moment.",
+    "kinds": {
+      "text": "Lesson",
+      "video": "Video",
+      "link": "Video link",
+      "files": "Files",
+      "quiz": "Quiz"
+    },
+    "signupTitle": "Sign up to start",
+    "signupDescription": "Create your learner account at {organization}. We'll email you a link to set your password.",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "email": "Email",
+    "emailInvalid": "Invalid email address",
+    "submit": "Sign up",
+    "submitting": "Signing up…",
+    "sentTitle": "Check your email",
+    "sentBody": "If {email} can sign up, a message is on its way with the next step. It may take a few minutes.",
+    "closedTitle": "Sign-up is closed",
+    "closedBody": "This course isn't taking new learners right now. Try again later.",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign in"
   },
   "notifications": {
     "types": {
@@ -1368,10 +1544,16 @@
       "connect_announcement": "{titled, select, yes {{name} posted: {title}} other {{name} posted an announcement}}",
       "connect_post_liked": "{name} liked your post",
       "connect_comment_created": "{name} commented on your post",
+      "connect_comment_mentioned": "{name} mentioned you in a comment",
+      "connect_comment_replied": "{name} replied to your comment",
       "grow_quiz_review": "{name} submitted {step} for review",
       "grow_quiz_graded": "Your answers in {step} were reviewed",
       "grow_course_assigned": "You were assigned {course}",
-      "grow_certificate_issued": "Your certificate for {course} is ready"
+      "grow_certificate_issued": "Your certificate for {course} is ready",
+      "know_comment_mentioned": "{name} mentioned you on “{pageTitle}”",
+      "know_comment_replied": "{name} replied to a thread on “{pageTitle}”",
+      "know_comment_created": "{name} commented on “{pageTitle}”",
+      "grow_path_assigned": "You were assigned {path}"
     },
     "title": "Notifications",
     "unread": "Unread",
@@ -1383,7 +1565,8 @@
     "loadFailed": "Couldn't load notifications",
     "emptyTitle": "No notifications",
     "emptyBody": "We'll let you know when something important happens.",
-    "more": "99+"
+    "more": "99+",
+    "unreadCount": "{count, plural, one {# unread notification} other {# unread notifications}}"
   },
   "shared": {
     "tablePagination": {
@@ -1516,7 +1699,8 @@
         "leaf": "Leaf",
         "sprout": "Sprout",
         "flame": "Flame",
-        "life-buoy": "Support"
+        "life-buoy": "Support",
+        "shapes": "Shapes"
       },
       "noEmoji": "No emoji found.",
       "remove": "Remove icon",
@@ -1526,6 +1710,15 @@
     },
     "phone": {
       "placeholder": "987 654 321"
+    },
+    "comments": {
+      "composerPlaceholder": "Write a comment…",
+      "send": "Send comment",
+      "cancel": "Cancel",
+      "mentionTrigger": "Mention someone",
+      "mentionSearchEmpty": "No matching people",
+      "addReaction": "Add reaction",
+      "reactionLabel": "Reaction {emoji} ({count})"
     }
   },
   "editor": {
@@ -1548,19 +1741,102 @@
       "numberedHint": "Create a list with numbering.",
       "todo": "To-do list",
       "todoHint": "Track tasks with a to-do list.",
+      "callout": "Callout",
+      "calloutHint": "Highlight an important note or warning.",
+      "toggle": "Toggle",
+      "toggleHint": "Hide and reveal content inside a collapsible block.",
+      "table": "Table",
+      "tableHint": "Insert a structured table with rows and columns.",
+      "divider": "Divider",
+      "dividerHint": "Visually separate sections with a line.",
       "quote": "Quote",
       "quoteHint": "Capture a quote.",
       "code": "Code",
       "codeHint": "Capture a code snippet.",
+      "subpage": "Subpage",
+      "subpageHint": "Create a subpage and link it here.",
+      "linkPage": "Link to page",
+      "linkPageHint": "Link an existing page.",
       "uploadFileFailed": "Couldn't upload the file",
-      "uploadImageFailed": "Couldn't upload the image"
+      "uploadImageFailed": "Couldn't upload the image",
+      "embed": "Embed",
+      "embedHint": "YouTube, Vimeo, Loom, Figma or Google Drive."
     },
     "bold": "Bold",
     "italic": "Italic",
     "underline": "Underline",
     "strike": "Strikethrough",
     "code": "Code",
-    "dragBlock": "Drag to move block",
+    "turnInto": "Turn into",
+    "toggleExpand": "Expand toggle",
+    "toggleCollapse": "Collapse toggle",
+    "blocks": {
+      "paragraph": "Text",
+      "heading1": "Heading 1",
+      "heading2": "Heading 2",
+      "heading3": "Heading 3",
+      "bulletList": "Bullet list",
+      "orderedList": "Numbered list",
+      "taskList": "To-do list",
+      "blockquote": "Quote",
+      "callout": "Callout",
+      "details": "Toggle",
+      "codeBlock": "Code"
+    },
+    "tones": {
+      "neutral": "Neutral",
+      "info": "Info",
+      "success": "Success",
+      "warning": "Warning",
+      "danger": "Danger"
+    },
+    "callout": {
+      "changeTone": "Change callout tone"
+    },
+    "highlight": {
+      "label": "Highlight",
+      "remove": "Remove highlight"
+    },
+    "link": {
+      "label": "Link",
+      "placeholder": "Paste or type a URL…",
+      "apply": "Apply link",
+      "open": "Open link",
+      "remove": "Remove link",
+      "cancel": "Cancel"
+    },
+    "codeBlock": {
+      "language": "Code language",
+      "plainText": "Plain text",
+      "copy": "Copy",
+      "copied": "Copied"
+    },
+    "table": {
+      "addRowBefore": "Add row above",
+      "addRowAfter": "Add row below",
+      "deleteRow": "Delete row",
+      "addColumnBefore": "Add column left",
+      "addColumnAfter": "Add column right",
+      "deleteColumn": "Delete column",
+      "toggleHeaderRow": "Toggle header row",
+      "deleteTable": "Delete table"
+    },
+    "image": {
+      "expand": "View full size",
+      "resizeLeft": "Resize image from left",
+      "resizeRight": "Resize image from right",
+      "resizeHint": "Drag to resize · double-click to reset",
+      "captionPlaceholder": "Add a caption…",
+      "captionLabel": "Image caption",
+      "previewTitle": "Image preview",
+      "previewDescription": "Full-size view of the selected image."
+    },
+    "blockMenu": {
+      "duplicate": "Duplicate",
+      "delete": "Delete"
+    },
+    "dragBlock": "Drag to move or click for block actions",
+    "dragBlockHint": "Drag to move · click for options",
     "fileUnavailable": "File not available",
     "untitledFile": "Untitled file",
     "download": "Download",
@@ -1569,9 +1845,36 @@
     "noPreview": "No preview for this file",
     "downloadHint": "Download it to open it on your device.",
     "noPages": "No pages found.",
+    "createPageOption": "Create page “{title}”",
+    "pageUnavailable": "Page unavailable or you don't have access",
     "archived": "archived",
     "noResults": "No results",
-    "placeholder": "Type / for commands"
+    "placeholder": "Type / for commands",
+    "embed": {
+      "insertTitle": "Embed",
+      "editTitle": "Change embed URL",
+      "providers": "Paste a link from YouTube, Vimeo, Loom, Figma or Google Drive.",
+      "urlLabel": "Link",
+      "urlPlaceholder": "https://…",
+      "unsupportedError": "This link can't be embedded. Use an https link from YouTube, Vimeo, Loom, Figma or Google Drive.",
+      "insert": "Embed",
+      "save": "Save",
+      "cancel": "Cancel",
+      "openInNewTab": "Open in new tab",
+      "editUrl": "Change URL",
+      "remove": "Remove embed",
+      "unavailable": "Embed",
+      "invalid": "This embed can't be shown.",
+      "resizeLeft": "Resize embed from left",
+      "resizeRight": "Resize embed from right",
+      "resizeHint": "Drag to resize · double-click to reset",
+      "resizeHeight": "Resize embed height",
+      "resizeHeightHint": "Drag to change the height · double-click to reset",
+      "captionPlaceholder": "Add a caption…",
+      "captionLabel": "Embed caption",
+      "pastePrompt": "Pasted link",
+      "keepLink": "Keep as link"
+    }
   },
   "fileTypes": {
     "avifimage": "AVIF image",
@@ -1617,7 +1920,7 @@
     "search": {
       "crumb": "Search",
       "title": "Search",
-      "subtitle": "Find pages across all knowledge spaces.",
+      "subtitle": "Find pages and files across all knowledge spaces.",
       "placeholder": "Search pages…",
       "allSpaces": "All spaces",
       "submit": "Search",
@@ -1625,8 +1928,11 @@
       "noResults": "No results found",
       "noResultsHint": "We couldn't find any pages matching “{query}”. Try a different search term or browse by space.",
       "startTitle": "Search the knowledge base",
-      "startHint": "Type a query above to search across all pages and spaces.",
-      "count": "{count, plural, one {# result} other {# results}} for “{query}”"
+      "startHint": "Type a query above to search pages and files in every space.",
+      "count": "{count, plural, one {# result} other {# results}} for “{query}”",
+      "files": "Files",
+      "inPage": "in {page}",
+      "spaceRoot": "Space root"
     },
     "createSpace": {
       "created": "Space created",
@@ -1649,7 +1955,14 @@
     "status": {
       "DRAFT": "Draft",
       "PUBLISHED": "Published",
-      "ARCHIVED": "Archived"
+      "ARCHIVED": "Archived",
+      "publish": "Publish",
+      "restore": "Restore",
+      "archive": "Archive",
+      "PUBLISHED_hint": "Everyone with access to the space can read it",
+      "DRAFT_hint": "Only editors of the space can see it",
+      "ARCHIVED_hint": "Hidden from readers; kept for reference",
+      "change": "Change status"
     },
     "tree": {
       "up": "Move up",
@@ -1659,7 +1972,9 @@
       "collapse": "Collapse",
       "expand": "Expand",
       "actions": "Actions for {title}",
-      "newSubpage": "New subpage"
+      "newSubpage": "New subpage",
+      "restricted": "Restricted page",
+      "inheritedRestricted": "Restricted by parent page"
     },
     "space": {
       "notFoundBody": "This space doesn't exist or you can't open it.",
@@ -1675,15 +1990,14 @@
       "delete": "Delete space",
       "updated": "Updated {when}",
       "restricted": "Restricted",
-      "noPages": "No pages yet",
-      "noPagesEditor": "Write the first page, or bring one in from a Markdown file.",
-      "noPagesReader": "Nothing has been published in this space yet.",
-      "recent": "Recently updated",
       "deleteTitle": "Delete this space?",
       "deleteBody": "The space, its pages and its files are deleted for good. This cannot be undone.",
       "notFound": "Space not found",
       "backToKnow": "Back to the knowledge base",
       "pages": "Pages",
+      "hidePages": "Hide pages",
+      "showPages": "Show pages",
+      "resizeHandleHide": "Click to hide · drag to resize",
       "pagesOfSpace": "Pages of this space",
       "moveFailed": "Couldn't move the page",
       "noPagesShort": "No pages yet.",
@@ -1723,6 +2037,29 @@
       "hiddenEntries": "{count, plural, one {# entry outside your main node is hidden} other {# entries outside your main node are hidden}}",
       "mainNode": "Main node, including its areas"
     },
+    "pageShare": {
+      "title": "Page access — “{name}”",
+      "description": "Limit who can view or edit this page and its subpages.",
+      "pageAccess": "Page access",
+      "inherit": "Inherit from space / parent",
+      "restricted": "Restricted to people below",
+      "restrictedHint": "Only administrators, space managers and the people below can view this page and its subpages.",
+      "inheritParentHint": "This page follows the restrictions of its parent branch.",
+      "inheritRestrictedSpaceHint": "Everyone who has access to this space can open this page.",
+      "inheritOpenSpaceHint": "Everyone in the organization can read this page (subject to space roles).",
+      "inheritedBanner": "Already restricted by {names}. Only people who can access that parent can reach this page.",
+      "inheritedAlsoRestricted": "Also restricted by {names}. People must have access to both that parent and this list.",
+      "nobody": "No one added yet. Only administrators and space managers can see this page and its subpages.",
+      "narrowingNote": "Only applies to people who already have access to this space; a page role cannot exceed their space role.",
+      "savedEntriesInactive": "{count, plural, one {# saved entry is paused while this page inherits access.} other {# saved entries are paused while this page inherits access.}}"
+    },
+    "moveConfirm": {
+      "title": "Change page visibility?",
+      "entering": "Moving “{page}” under “{target}” will restrict it (and its subpages) to people who can access “{ancestor}”.",
+      "leaving": "Moving “{page}” out of “{ancestor}” will remove the inherited restriction from that parent branch.",
+      "switching": "Moving “{page}” under “{target}” will replace the inherited restriction from “{from}” with “{to}”.",
+      "confirm": "Move page"
+    },
     "page": {
       "versionSaved": "Version saved",
       "versionFailed": "Couldn't save the version",
@@ -1732,6 +2069,12 @@
       "deleted": "Page deleted",
       "deleteFailed": "Couldn't delete the page",
       "actions": "Page actions",
+      "readingMode": "Reading mode",
+      "editingMode": "Editing mode",
+      "pageAccess": "Page access…",
+      "spaceAccess": "Space access…",
+      "restrictedBadge": "Restricted",
+      "inheritedRestrictedBadge": "Restricted by {name}",
       "saveVersion": "Save version",
       "history": "Version history",
       "export": "Export as Markdown",
@@ -1740,7 +2083,12 @@
       "deleteBody": "The page, its versions and its files are deleted for good. A page with subpages cannot be deleted.",
       "addIcon": "Add icon",
       "spaces": "Spaces",
-      "changeIcon": "Change page icon"
+      "changeIcon": "Change page icon",
+      "deleteFiles": "{count, plural, one {Its # file goes with it.} other {Its # files go with it.}}",
+      "deleteComments": "{count, plural, one {Its # comment thread goes with it.} other {Its # comment threads go with it.}}",
+      "publishWithCommentsTitle": "Publish with open comments?",
+      "publishWithCommentsBody": "{count, plural, one {This draft has # open comment thread. Publishing makes it visible to everyone who can read this page.} other {This draft has # open comment threads. Publishing makes them visible to everyone who can read this page.}}",
+      "publishWithCommentsConfirm": "Publish anyway"
     },
     "versions": {
       "loadFailed": "Couldn't load the versions",
@@ -1763,7 +2111,6 @@
     "details": {
       "unknown": "Unknown",
       "details": "Details",
-      "status": "Status",
       "parent": "Parent",
       "topLevel": "Top level",
       "tags": "Tags",
@@ -1772,7 +2119,17 @@
       "none": "None",
       "author": "Author",
       "updated": "Updated",
-      "versions": "Versions"
+      "versions": "Versions",
+      "access": "Access",
+      "accessInherited": "Inherited from space",
+      "accessRestricted": "Restricted",
+      "accessInheritedFrom": "Restricted by {name}",
+      "comments": "Comments",
+      "commentsOn": "Enabled",
+      "commentsOff": "Disabled",
+      "commentsSpaceOff": "Disabled by space",
+      "commentsOrgOff": "Disabled by organization",
+      "commentsToggleFailed": "Couldn't update comments setting"
     },
     "fields": {
       "iconFailed": "Couldn't update the icon",
@@ -1817,13 +2174,149 @@
       "pageCreated": "Page created",
       "open": "Open",
       "createFailed": "Couldn't create the page",
-      "read": "Read",
-      "edit": "Edit"
+      "backlinksTitle": "Linked from"
     },
     "pageView": {
       "notFound": "Page not found",
       "notFoundBody": "This page doesn't exist or you don't have access.",
       "backToSpace": "Back to the space"
+    },
+    "content": {
+      "title": "Contents",
+      "name": "Name",
+      "type": "Type",
+      "updated": "Updated",
+      "size": "Size",
+      "actions": "Actions",
+      "page": "Page",
+      "open": "Open",
+      "download": "Download",
+      "upload": "Upload files",
+      "newPage": "New page",
+      "emptyTitle": "Nothing here yet",
+      "emptyWriter": "Add a page, or drop files here to upload them.",
+      "emptyReader": "There are no pages or files here yet.",
+      "dropHint": "Drop files here to upload them.",
+      "tooMany": "Only the first {max} files are being uploaded. Upload the rest in another batch.",
+      "progress": "{done} of {total} uploaded",
+      "clear": "Clear",
+      "queued": "Waiting",
+      "uploading": "Uploading",
+      "uploaded": "Uploaded",
+      "failed": "Failed",
+      "retry": "Try {name} again",
+      "updatedBy": "{when} · {name}",
+      "deleteTitle": "Delete file?",
+      "moveTo": "Move to…",
+      "moveTitle": "Move “{name}”",
+      "moveDescription": "Pick a page of this space. The file keeps its versions.",
+      "moveSearch": "Search pages…",
+      "moveNoMatch": "No pages match",
+      "spaceRoot": "Space root",
+      "moveToDraft": "This page is a draft: readers of the space won't see the file until it's published.",
+      "moveConfirm": "Move file",
+      "moved": "Moved “{name}” to {where}",
+      "undo": "Undo",
+      "manualOrder": "Manual order"
+    },
+    "dnd": {
+      "inside": "Inside “{name}”",
+      "toRoot": "To the space root",
+      "insideItself": "Can't go inside itself",
+      "rootManagersOnly": "Only space managers can use the root"
+    },
+    "comments": {
+      "title": "Comments",
+      "openButton": "Comments",
+      "openButtonCount": "{count, plural, one {Comments (# open)} other {Comments (# open)}}",
+      "closePanel": "Close comments",
+      "filterLabel": "Filter comment threads",
+      "filterOpen": "Open",
+      "filterResolved": "Resolved",
+      "resolvedBadge": "Resolved",
+      "filterAll": "All",
+      "newComment": "New comment",
+      "commentSelection": "Comment",
+      "backToList": "All threads",
+      "generalComment": "Page comment",
+      "orphanedAnchor": "Original text was changed or removed",
+      "emptyOpenTitle": "No open comments",
+      "emptyOpenBody": "Select any text on the page to start an inline thread, or add a general comment below.",
+      "emptyOpenReadOnly": "There are no open comments on this page.",
+      "emptyResolvedTitle": "No resolved threads",
+      "emptyResolvedBody": "Resolved discussions will appear here so you can revisit or reopen them.",
+      "emptyAllTitle": "Start a discussion",
+      "emptyAllBody": "Select text on the page or press send below to leave the first comment.",
+      "readOnlySpace": "Comments are disabled for this space. Existing threads stay read-only.",
+      "readOnlyPage": "Comments are disabled on this page. Existing threads stay read-only.",
+      "readOnlyArchived": "This page is archived. Comments are read-only.",
+      "composerPlaceholder": "Write a comment… Use @ to mention someone",
+      "replyPlaceholder": "Reply to this thread…",
+      "editPlaceholder": "Edit comment…",
+      "send": "Send comment",
+      "save": "Save",
+      "cancel": "Cancel",
+      "mentionTrigger": "Mention someone",
+      "mentionSearchEmpty": "No one with access to this page matches.",
+      "addReaction": "Add reaction",
+      "reactionLabel": "React with {emoji} ({count})",
+      "edited": "Edited",
+      "resolve": "Resolve thread",
+      "reopen": "Reopen thread",
+      "resolvedBy": "{name} resolved this thread",
+      "copyLink": "Copy link to thread",
+      "linkCopied": "Link copied",
+      "copyLinkFailed": "Couldn't copy the link",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteThreadTitle": "Delete this thread?",
+      "deleteThreadBody": "{replies, plural, =0 {This comment will be permanently deleted.} one {This comment and its # reply will be permanently deleted.} other {This comment and its # replies will be permanently deleted.}}",
+      "deleteReplyTitle": "Delete this reply?",
+      "deleteReplyBody": "This reply will be permanently deleted.",
+      "deleteConfirm": "Delete",
+      "repliesCount": "{count, plural, one {# reply} other {# replies}}",
+      "moreActions": "Comment actions",
+      "scrollToBottom": "Jump to latest reply",
+      "loadFailed": "Couldn't load comments",
+      "createFailed": "Couldn't post comment",
+      "replyFailed": "Couldn't post reply",
+      "updateFailed": "Couldn't update comment",
+      "deleteFailed": "Couldn't delete comment",
+      "resolveFailed": "Couldn't update thread status",
+      "reactionFailed": "Couldn't update reaction",
+      "anchorJumpOrphan": "The original highlighted text is no longer on the page.",
+      "spaceToggleLabel": "Allow comments in this space",
+      "spaceDisableLabel": "Disable comments in this space",
+      "spaceDisabledBadge": "Comments off",
+      "spaceToggleHint": "People who can read a page can comment and react unless a page turns it off.",
+      "spaceToggleUpdated": "Space comments setting updated",
+      "spaceToggleFailed": "Couldn't update space comments setting"
+    },
+    "whiteboard": {
+      "label": "Whiteboard",
+      "untitled": "Untitled whiteboard",
+      "newWhiteboard": "New whiteboard",
+      "loading": "Loading whiteboard…",
+      "unavailable": "The whiteboard can't be opened right now.",
+      "empty": "This whiteboard is empty",
+      "open": "Open whiteboard",
+      "edit": "Edit whiteboard",
+      "view": "View whiteboard",
+      "remove": "Remove whiteboard",
+      "close": "Close whiteboard",
+      "previewAlt": "Preview of the whiteboard {title}",
+      "titleInput": "Whiteboard title",
+      "resizeHeight": "Resize whiteboard height",
+      "resizeHeightHint": "Drag to resize height; double-click to reset",
+      "createFailed": "Couldn't create the whiteboard",
+      "imageType": "Only PNG, JPEG, WebP and GIF images can go on a whiteboard.",
+      "imageTooLarge": "Images on a whiteboard can be up to 10 MB.",
+      "exportPng": "Export as PNG",
+      "exportSvg": "Export as SVG",
+      "exportExcalidraw": "Export as .excalidraw",
+      "exportFailed": "Couldn't export the whiteboard",
+      "slashTitle": "Whiteboard",
+      "slashDescription": "Draw a diagram with Excalidraw"
     }
   },
   "collab": {
@@ -1839,20 +2332,10 @@
     "peers": "People on this page"
   },
   "documents": {
-    "loadFailed": "Couldn't load the files",
-    "uploaded": "File uploaded",
-    "uploadFailed": "Couldn't upload the file",
-    "attached": "Attached files",
     "uploading": "Uploading…",
-    "upload": "Upload file",
-    "none": "No attached files yet.",
-    "uploadFirst": "Upload first",
     "deleteConfirm": "Delete “{name}” and all its versions? This cannot be undone.",
     "deleted": "File deleted",
-    "deleteFailed": "Couldn't delete the file",
-    "versionsCount": "{count} versions",
     "viewVersions": "View versions",
-    "download": "Download {name}",
     "moreActions": "More actions",
     "delete": "Delete",
     "historyFailed": "Couldn't load the history",
@@ -2044,7 +2527,9 @@
       "uploading": "Uploading… {percent, number, percent}",
       "saving": "Saving the video…",
       "cancel": "Cancel",
-      "replace": "Replace video"
+      "replace": "Replace video",
+      "textLabel": "Text under the video",
+      "textHint": "Optional: explain the video, add steps or links."
     },
     "lessonLink": {
       "label": "Video link",
@@ -2265,7 +2750,9 @@
       "quizStepMeta": "Quiz · {count, plural, one {# question} other {# questions}} · pass {score}%",
       "pendingReviewMeta": "Pending review",
       "bestAttemptsMeta": "Best {score}% · {count, plural, one {# attempt} other {# attempts}}",
-      "lessonMetaTitle": "Lesson"
+      "lessonMetaTitle": "Lesson",
+      "lockedTitle": "Complete the prerequisites first",
+      "lockedDescription": "This course opens once you complete:"
     },
     "myLearningPage": {
       "loadErrorTitle": "Couldn’t load your learning",
@@ -2317,7 +2804,6 @@
       "restricted": "Restricted"
     },
     "coursePlayer": {
-      "learn": "Learn",
       "requiredStepsLeft": "{count, plural, one {# required step left} other {# required steps left}}",
       "loadStepFailed": "Couldn’t load this step",
       "tryAgain": "Try again",
@@ -2344,7 +2830,8 @@
       "stepsOfCourse": "Steps of this course",
       "previewNotice": "Preview — progress is not recorded",
       "courseProgress": "Course progress",
-      "requiredProgress": "{done} of {total} required steps"
+      "requiredProgress": "{done} of {total} required steps",
+      "exit": "Exit course"
     },
     "lessonView": {
       "videoUnavailable": "This video can’t be shown here.",
@@ -2355,13 +2842,15 @@
       "readyText": "Scroll to the end of the lesson to continue.",
       "readyVideo": "Watch the video to continue.",
       "readyLink": "Play the video, or open it in a new tab, to continue.",
-      "readyFiles": "Open or download a file to continue."
+      "readyFiles": "Open or download a file to continue.",
+      "readyVideoAndText": "Watch the videos and reach the end of the lesson to continue."
     },
     "playerOutline": {
       "courseOutline": "Course outline",
       "completed": "Completed",
       "locked": "Locked",
-      "completePreviousFirst": "Complete the previous steps first"
+      "completePreviousFirst": "Complete the previous steps first",
+      "optional": "Optional"
     },
     "assignments": {
       "title": "Assign “{course}”",
@@ -2426,7 +2915,10 @@
       "notScoredYet": "Not scored yet",
       "certificate": "Certificate",
       "loadingReports": "Loading reports",
-      "assignedCount": "{count, plural, one {# assignment} other {# assignments}}"
+      "assignedCount": "{count, plural, one {# assignment} other {# assignments}}",
+      "pathSummary": "Path: {path}",
+      "pathNobody": "Nobody is required to follow this path with these filters.",
+      "pathCourses": "Courses"
     },
     "reportFilters": {
       "all": "All",
@@ -2443,7 +2935,13 @@
       "search": "Search",
       "nameOrEmail": "Name or email",
       "includeArchivedVoluntary": "Include archived and voluntary",
-      "mainNode": "Main node"
+      "mainNode": "Main node",
+      "path": "Learning path",
+      "audience": "People",
+      "audiences": {
+        "employees": "Members",
+        "externals": "External participants"
+      }
     },
     "reportTable": {
       "person": "Person",
@@ -2458,7 +2956,8 @@
       "sortDueSoonest": "Due date: soonest",
       "sortDueLatest": "Due date: latest",
       "noArea": "No area",
-      "dueDate": "Due {date}"
+      "dueDate": "Due {date}",
+      "external": "External"
     },
     "charts": {
       "completed": "Completed",
@@ -2481,7 +2980,79 @@
       "new": "New",
       "dueDate": "Due {date}"
     },
-    "visibleToEveryMainNode": "Visible to every main node"
+    "visibleToEveryMainNode": "Visible to every main node",
+    "inlineVideo": {
+      "slashTitle": "Video",
+      "slashDescription": "Upload an MP4 or WebM to play in the lesson",
+      "uploading": "Uploading “{name}” · {percent, number, percent}",
+      "saving": "Storing “{name}”…",
+      "uploaded": "Video added",
+      "cancel": "Cancel",
+      "tooMany": "A lesson holds at most {max} videos.",
+      "remove": "Remove video"
+    },
+    "learningPaths": {
+      "title": "Learning paths",
+      "path": "Learning path",
+      "newPath": "New path",
+      "newPathDescription": "Group courses in the order people should take them. You add the courses next.",
+      "pathTitle": "Title",
+      "description": "Description",
+      "cancel": "Cancel",
+      "create": "Create path",
+      "loadErrorTitle": "Couldn’t load the learning paths",
+      "tryAgain": "Try again",
+      "emptyTitle": "No learning paths yet",
+      "emptyManager": "Create a path to group courses into one sequence people follow and you can assign.",
+      "emptyLearner": "When your organization groups courses into a path, it shows here.",
+      "courseCount": "{count, plural, one {# course} other {# courses}}",
+      "progressAria": "{done} of {total} courses completed",
+      "required": "Required",
+      "restricted": "Restricted",
+      "notFoundTitle": "Learning path not found",
+      "notFoundDescription": "This path doesn’t exist or you can’t open it.",
+      "backToPaths": "Back to learning paths",
+      "inOrder": "In order",
+      "yourProgress": "Your progress",
+      "progressSummary": "{done} of {total} courses",
+      "courses": "Courses",
+      "noCourses": "No courses in this path yet.",
+      "completeFirst": "Complete first: {titles}",
+      "notAvailable": "Not available to you",
+      "moveUp": "Move {title} up",
+      "moveDown": "Move {title} down",
+      "removeCourse": "Remove {title} from the path",
+      "addCourses": "Add courses",
+      "publish": "Publish",
+      "restore": "Restore",
+      "assign": "Assign",
+      "settings": "Settings",
+      "archive": "Archive",
+      "delete": "Delete",
+      "deleteTitle": "Delete this path?",
+      "deleteDescription": "It was never published, so nobody followed it. Its courses stay as they are.",
+      "archiveTitle": "Archive this path?",
+      "archiveDescription": "It stops being required and leaves the list of paths. Completed courses stay completed. You can restore it later.",
+      "settingsTitle": "Path settings",
+      "changesSaveAutomatically": "Changes save as you make them.",
+      "sequential": "In order",
+      "sequentialDescription": "Each course unlocks once the earlier ones are complete.",
+      "restrictedDescription": "Only assigned people can see this path."
+    },
+    "prerequisites": {
+      "label": "Prerequisites",
+      "description": "Courses a learner must complete before starting this one.",
+      "remove": "Remove {title}",
+      "add": "Add course"
+    },
+    "paths": "Paths",
+    "public": "Public",
+    "publicDescription": "Anyone with the link can see this course and sign up to take it, once it is published and while public courses are on for the organization.",
+    "publicRestricted": "A restricted course can't be public.",
+    "publicLink": "Public link",
+    "copyPublicLink": "Copy link",
+    "publicLinkCopied": "Link copied",
+    "publicLinkCopyFailed": "Couldn't copy the link"
   },
   "connect": {
     "post": {
@@ -2499,10 +3070,34 @@
       "comments": "Comments",
       "noComments": "No comments yet",
       "beFirst": "Be the first to share your thoughts!",
-      "editSoon": "Editing comments is coming soon",
       "edit": "Edit",
       "delete": "Delete",
+      "edited": "Edited",
+      "reply": "Reply",
+      "replyPlaceholder": "Write a reply…",
+      "editPlaceholder": "Edit your comment…",
+      "save": "Save",
       "writeComment": "Write a comment…",
+      "commentEdited": "Comment updated",
+      "commentEditFailed": "Couldn't update the comment",
+      "reactionFailed": "Couldn't update the reaction",
+      "loadEarlier": "{count, plural, one {View # earlier comment} other {View # earlier comments}}",
+      "commentsDisabledBanner": "Comments are turned off on this post.",
+      "commentsDisabledEmpty": "Comments are turned off on this post.",
+      "disableComments": "Turn off comments",
+      "enableComments": "Turn on comments",
+      "commentsDisabledToast": "Comments turned off",
+      "commentsEnabledToast": "Comments turned on",
+      "commentsToggleFailed": "Couldn't update comment settings",
+      "allowComments": "Allow comments",
+      "allowCommentsHint": "People who can view this post can comment and react.",
+      "deleteCommentTitle": "Delete comment?",
+      "deleteCommentBody": "This comment will be permanently removed.",
+      "deleteThreadTitle": "Delete thread?",
+      "deleteThreadBody": "{replies, plural, =0 {This comment will be permanently removed.} one {This comment and its # reply will be permanently removed.} other {This comment and its # replies will be permanently removed.}}",
+      "deleteConfirm": "Delete",
+      "scrollToBottom": "Jump to latest",
+      "postNotFound": "This post is no longer available.",
       "deleted": "Post deleted",
       "deleteFailed": "Couldn't delete the post",
       "announcement": "Announcement",

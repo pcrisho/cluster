@@ -11,6 +11,7 @@ import {
 import { Throttle } from "@nestjs/throttler";
 import { ModuleKey } from "@prisma/client";
 import {
+  AllowExternal,
   CurrentUser,
   RequireModule,
   type AuthenticatedUser,
@@ -19,7 +20,8 @@ import { CourseProgressService } from "./course-progress.service";
 import { CatalogQuery } from "./dto/learning.dto";
 import { LearningService } from "./learning.service";
 
-/** The learner's routes. `?preview=1` lets course managers read any course as a learner, without writing. */
+/** The learner's routes (open to external learners: what they reach is CourseAccessService's call). `?preview=1` lets course managers read any course as a learner, without writing. */
+@AllowExternal()
 @RequireModule(ModuleKey.GROW)
 @Controller("grow")
 export class LearningController {

@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -23,6 +24,7 @@ import { canPreview } from "@cluster/editor-schema";
 import { pageOwner, spaceOwner } from "../know/media-owner";
 import { FileUpload } from "../storage/file-rules";
 import { DocumentsService } from "./documents.service";
+import { MoveDocumentDto } from "./dto/move-document.dto";
 
 import { ModuleKey } from "@prisma/client";
 /**
@@ -81,34 +83,6 @@ export class DocumentsController {
       file,
       body?.name,
       body?.note,
-    );
-    return { success: true, data };
-  }
-
-  // ── List documents of a page or a space ────────────────
-
-  @Throttle({ default: { limit: 1200, ttl: 60000 } })
-  @Get("pages/:pageId/documents")
-  async list(
-    @Param("pageId") pageId: string,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    const data = await this.documentsService.listDocuments(
-      user,
-      pageOwner(pageId),
-    );
-    return { success: true, data };
-  }
-
-  @Throttle({ default: { limit: 1200, ttl: 60000 } })
-  @Get("spaces/:spaceId/documents")
-  async listInSpace(
-    @Param("spaceId") spaceId: string,
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    const data = await this.documentsService.listDocuments(
-      user,
-      spaceOwner(spaceId),
     );
     return { success: true, data };
   }
@@ -186,6 +160,30 @@ export class DocumentsController {
     res.setHeader("Content-Disposition", contentDisposition(disposition, name));
     res.setHeader("Cache-Control", "private, max-age=3600");
     stream.pipe(res);
+  }
+
+  /** Every file of the space, its pages' included (for the page tree and "Contents"). */
+  @Throttle({ default: { limit: 1200, ttl: 60000 } })
+  @Get("spaces/:spaceId/files")
+  async listSpaceFiles(
+    @Param("spaceId") spaceId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.documentsService.listSpaceFiles(user, spaceId);
+    return { success: true, data };
+  }
+
+  // ── Move ────────────────────────────────────────────────
+
+  @Throttle({ default: { limit: 60, ttl: 60000 } })
+  @Patch("documents/:id/move")
+  async move(
+    @Param("id") id: string,
+    @Body() dto: MoveDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.documentsService.move(user, id, dto.pageId);
+    return { success: true, data };
   }
 
   // ── Delete ──────────────────────────────────────────────

@@ -57,8 +57,8 @@ interface LessonContentEditorProps {
   courseId: string
   step: AuthorStep
   editor: CourseEditorState
-  /** Debounced save of the text (the step editor owns its autosave). */
-  onTextChange: (doc: unknown) => void
+  /** Debounced save of the content typed in place (the step editor owns its autosave). */
+  onContentChange: (content: LessonContent) => void
 }
 
 /** What a lesson holds: text, an uploaded video, a video link or files. Switching kind replaces the content, after asking. */
@@ -66,7 +66,7 @@ export function LessonContentEditor({
   courseId,
   step,
   editor,
-  onTextChange,
+  onContentChange,
 }: LessonContentEditorProps) {
   const t = useTranslations("grow")
   const content = step.content as LessonContent
@@ -113,13 +113,19 @@ export function LessonContentEditor({
           {/* Keyed by kind so switching back starts from what was saved. */}
           <LessonTextEditor
             key={`${step.id}-${content.kind}`}
+            courseId={courseId}
             initialDoc={content.kind === "text" ? content.doc : null}
-            onChange={onTextChange}
+            onChange={(doc) => onContentChange({ kind: "text", doc })}
           />
         </section>
       )}
       {kind === "video" && (
-        <VideoLessonEditor step={step} onSaved={editor.stepSaved} />
+        <VideoLessonEditor
+          courseId={courseId}
+          step={step}
+          onSaved={editor.stepSaved}
+          onContentChange={onContentChange}
+        />
       )}
       {kind === "link" && (
         <LinkLessonEditor step={step} onSaved={editor.stepSaved} />

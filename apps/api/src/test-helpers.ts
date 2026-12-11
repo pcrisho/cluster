@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { ThrottlerModule } from "@nestjs/throttler";
 import { Test } from "@nestjs/testing";
@@ -97,5 +98,64 @@ export async function createActor(
     orgId: organizationId,
     token,
     auth: { Authorization: `Bearer ${token}` },
+  };
+}
+
+export interface TestExternal extends TestActor {
+  accountId: string;
+  /** The account's (real) address, copied to the member row's `externalEmail`. */
+  email: string;
+}
+
+/**
+ * An external learner (docs/specs/grow/public-courses design.md): a `LearnerAccount` and its member row in
+ * `orgId` (internal `.invalid` address, unusable password, COLLABORATOR), signed in on that row. Pass
+ * `accountId` to add a member row to an existing account in another organization.
+ */
+export async function createExternal(
+  app: INestApplication,
+  orgId: string,
+  opts: { accountId?: string; blocked?: boolean } = {},
+): Promise<TestExternal> {
+  const prisma = app.get(SystemPrismaService);
+  const slug = `learner-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const account = opts.accountId
+    ? await prisma.learnerAccount.findUniqueOrThrow({
+        where: { id: opts.accountId },
+      })
+    : await prisma.learnerAccount.create({
+        data: {
+          email: `${slug}@mail.com`,
+          passwordHash: "x",
+          passwordSetAt: new Date(),
+          firstName: "Learner",
+          lastName: slug,
+          ...(opts.blocked && { blockedAt: new Date() }),
+        },
+      });
+  const id = randomUUID();
+  await prisma.user.create({
+    data: {
+      id,
+      email: `ext-${id}@external.invalid`,
+      passwordHash: "!external",
+      passwordSetAt: account.passwordSetAt,
+      firstName: account.firstName,
+      lastName: account.lastName,
+      locale: account.locale,
+      role: "COLLABORATOR",
+      organizationId: orgId,
+      learnerAccountId: account.id,
+      externalEmail: account.email,
+    },
+  });
+  const token = await signToken(app, id);
+  return {
+    id,
+    orgId,
+    token,
+    auth: { Authorization: `Bearer ${token}` },
+    accountId: account.id,
+    email: account.email,
   };
 }

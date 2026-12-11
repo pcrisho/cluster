@@ -101,3 +101,14 @@ export function byUrgency(
     a.title.localeCompare(b.title)
   );
 }
+
+/** A course's assignments: its own and those of the published paths holding it (P8; load `pathLinks` filtered to published paths). */
+export function assignmentsOf<T>(course: {
+  assignments: T[];
+  pathLinks: { path: { assignments: T[] } }[];
+}): T[] {
+  return [
+    ...course.assignments,
+    ...course.pathLinks.flatMap((link) => link.path.assignments),
+  ];
+}

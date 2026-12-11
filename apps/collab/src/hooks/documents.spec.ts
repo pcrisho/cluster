@@ -411,3 +411,61 @@ describe("onStoreDocument", () => {
     })
   })
 })
+
+describe("know.whiteboard documents", () => {
+  const BOARD = "know.whiteboard:00000000-0000-4000-8000-000000000002"
+  const rect = {
+    id: "r",
+    type: "rectangle",
+    version: 1,
+    versionNonce: 1,
+    isDeleted: false,
+    index: "a0",
+  }
+  const SCENE: CollabFields = {
+    body: { schemaVersion: 1, elements: [rect], files: {} },
+    title: "Board",
+  }
+
+  it("seeds a board from its scene with the whiteboard codec", async () => {
+    const { api, hooks } = setup()
+    api.loadDocument.mockResolvedValue({ ydoc: null, revision: 0, fields: SCENE })
+    api.seedDocument.mockResolvedValue(undefined)
+    const state = await hooks.onLoadDocument({ documentName: BOARD } as never)
+    const doc = decodeState(state)
+    expect(doc.getMap("elements").get("r")).toEqual(rect)
+    expect(api.seedDocument).toHaveBeenCalledWith(
+      "know.whiteboard",
+      "00000000-0000-4000-8000-000000000002",
+      state
+    )
+  })
+
+  it("stores the scene and rejects a pasted dataURL (4422), going back to the saved scene", async () => {
+    const { api, hooks } = setup()
+    const doc = Object.assign(
+      (await import("../codecs/whiteboard")).whiteboardFieldsToYdoc(SCENE),
+      { name: BOARD, getConnections: () => [] }
+    )
+    await hooks.onStoreDocument({
+      documentName: BOARD,
+      document: doc,
+      lastTransactionOrigin: { source: "local" },
+      lastContext: {},
+    } as never)
+    expect(api.storeDocument.mock.calls[0][2].fields).toEqual(SCENE)
+
+    const author = connection("u1")
+    doc.getMap("files").set("f", { id: "f", mimeType: "image/png", dataURL: "data:x" })
+    api.loadDocument.mockResolvedValue({ ydoc: null, revision: 1, fields: SCENE })
+    await hooks.onStoreDocument({
+      documentName: BOARD,
+      document: doc,
+      lastTransactionOrigin: { source: "connection", connection: author },
+      lastContext: author.context,
+    } as never)
+    expect(author.close).toHaveBeenCalledWith({ code: 4422, reason: "invalid-content" })
+    expect(doc.getMap("files").size).toBe(0)
+    expect(api.storeDocument).toHaveBeenCalledTimes(1)
+  })
+})

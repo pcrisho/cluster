@@ -16,6 +16,9 @@ const prehash = (password: string) =>
  */
 export const UNUSABLE_PASSWORD = "!";
 
+/** An external learner's member row: the password lives on its LearnerAccount (docs/specs/grow/public-courses). */
+export const EXTERNAL_PASSWORD = "!external";
+
 /** A bcrypt hash this module can compare against (not the marker). */
 export const isUsableHash = (hash: string) =>
   hash !== UNUSABLE_PASSWORD && hash.startsWith("$2");

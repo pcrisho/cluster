@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/empty"
 import { PageContentSkeleton } from "@/components/know/know-skeleton"
 import { PageCanvas } from "@/components/know/page/page-canvas"
+import { WhiteboardPageCanvas } from "@/components/know/whiteboard/whiteboard-page-canvas"
 import { useSpace } from "@/components/know/space/space-context"
 import { useTranslations } from "next-intl"
 
@@ -83,14 +84,15 @@ export default function PageView() {
     )
   }
 
+  const Canvas = page.kind === "WHITEBOARD" ? WhiteboardPageCanvas : PageCanvas
   return (
-    <PageCanvas
+    <Canvas
       key={page.id}
       page={page}
       space={space}
       pages={pages}
       availableTags={availableTags}
-      canEdit={canEditSpace(page.space.myRole)}
+      canEdit={canEditSpace(page.myRole ?? page.space.myRole)}
       onChanged={handleChanged}
     />
   )

@@ -123,13 +123,15 @@ describe("KNOW access e2e", () => {
   const insiders = ["admin", "user entry (viewer)", "user entry (editor)", "area entry, user in a sub-area", "position entry"]
   const outsiders = ["organization MANAGER without entries", "collaborator without entries", "admin of another organization"]
 
+  const fileIds = (res: request.Response) => res.body.data.map((d: { id: string }) => d.id)
+
   describe("restricted space", () => {
     it.each(insiders)("%s can read it", async (name) => {
       const who = actor[name]()
       await get(who, `/spaces/${secretSpace}`).expect(200)
       await get(who, `/spaces/${secretSpace}/pages`).expect(200)
       await get(who, `/pages/${secretPublished}`).expect(200)
-      await get(who, `/pages/${secretPublished}/documents`).expect(200)
+      await get(who, `/spaces/${secretSpace}/files`).expect(200)
     })
 
     it.each(outsiders)("%s sees nothing of it", async (name) => {
@@ -137,7 +139,7 @@ describe("KNOW access e2e", () => {
       await get(who, `/spaces/${secretSpace}`).expect(404)
       await get(who, `/spaces/${secretSpace}/pages`).expect(404)
       await get(who, `/pages/${secretPublished}`).expect(404)
-      await get(who, `/pages/${secretPublished}/documents`).expect(404)
+      await get(who, `/spaces/${secretSpace}/files`).expect(404)
       await get(who, `/documents/${publishedDoc.id}/versions`).expect(404)
       await get(who, `/documents/${publishedDoc.id}/versions/${publishedDoc.versionId}/download`).expect(404)
     })
@@ -180,12 +182,12 @@ describe("KNOW access e2e", () => {
     it("are visible only to editors of the space (and ADMIN)", async () => {
       for (const who of [admin, editor, inSubArea]) {
         await get(who, `/pages/${secretDraft}`).expect(200)
-        await get(who, `/pages/${secretDraft}/documents`).expect(200)
+        expect(fileIds(await get(who, `/spaces/${secretSpace}/files`).expect(200))).toContain(draftDoc.id)
         await get(who, `/documents/${draftDoc.id}/versions`).expect(200)
       }
       for (const who of [viewer, inspector]) {
         await get(who, `/pages/${secretDraft}`).expect(404)
-        await get(who, `/pages/${secretDraft}/documents`).expect(404)
+        expect(fileIds(await get(who, `/spaces/${secretSpace}/files`).expect(200))).not.toContain(draftDoc.id)
         await get(who, `/documents/${draftDoc.id}/versions`).expect(404)
         await get(who, `/documents/${draftDoc.id}/versions/${draftDoc.versionId}/download`).expect(404)
       }

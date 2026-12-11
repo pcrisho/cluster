@@ -33,7 +33,7 @@ export class PrincipalService {
     const found =
       type === PrincipalType.USER
         ? await this.prisma.user.findFirst({
-            where: { id, organizationId: orgId, isActive: true, ...this.partition.peopleFilter(scope) },
+            where: { id, organizationId: orgId, isActive: true, learnerAccountId: null, ...this.partition.peopleFilter(scope) },
             select: { id: true },
           })
         : type === PrincipalType.ORG_NODE
@@ -69,6 +69,7 @@ export class PrincipalService {
         where: {
           organizationId: orgId,
           isActive: true,
+          learnerAccountId: null,
           OR: [{ firstName: like }, { lastName: like }, { email: like }],
           ...this.partition.peopleFilter(scope),
         },

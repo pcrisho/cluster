@@ -1,7 +1,8 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
+import { Suspense, useEffect, useRef, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { toast } from "sonner"
 import Link from "next/link"
 import { motion } from "motion/react"
 
@@ -26,10 +27,23 @@ import { MfaChallengeStep } from "@/components/auth/mfa-challenge"
 import { PasswordChangeStep } from "@/components/auth/password-change-step"
 import type { MfaChallenge } from "@/lib/auth-context"
 import { getErrorCode, getErrorMessage } from "@/lib/api"
+import { safeNext, uuidParam } from "@/lib/safe-next"
 import { useTranslations } from "next-intl"
 
 export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  )
+}
+
+/** `?next=` (a path of this app) and `?join=<courseId>` (a public course to join once signed in). */
+function LoginForm() {
   const t = useTranslations("auth.login")
+  const searchParams = useSearchParams()
+  const next = safeNext(searchParams.get("next"))
+  const join = uuidParam(searchParams.get("join"))
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   // One message for the whole form: it says what failed (credentials, rate limit, inactive account,
@@ -40,7 +54,7 @@ export default function LoginPage() {
   } | null>(null)
   const [loading, setLoading] = useState(false)
   const [challenge, setChallenge] = useState<MfaChallenge | null>(null)
-  const { login, isAuthenticated, isLoading, user } = useAuth()
+  const { login, joinCourse, isAuthenticated, isLoading, user } = useAuth()
   const router = useRouter()
 
   const [registrationOpen, setRegistrationOpen] = useState(false)
@@ -52,11 +66,24 @@ export default function LoginPage() {
       .catch(() => {})
   }, [])
 
+  // Once signed in (here, after 2FA, or already): join the public course first when asked. Joining
+  // starts a new session (a new `user`), so it runs once.
+  const joining = useRef(false)
   useEffect(() => {
-    if (!isLoading && isAuthenticated && user) {
-      router.push(homePath(user))
+    if (isLoading || !isAuthenticated || !user || joining.current) return
+    // Employees cannot join (EXTERNAL_ONLY): a course of their own organization opens as usual.
+    if (join && user.isExternal) {
+      joining.current = true
+      joinCourse(join)
+        .then(() => router.push(`/grow/courses/${join}`))
+        .catch((err) => {
+          toast.error(getErrorMessage(err))
+          router.push(next ?? homePath(user))
+        })
+      return
     }
-  }, [isLoading, isAuthenticated, router, user])
+    router.push(join ? `/grow/courses/${join}` : (next ?? homePath(user)))
+  }, [isLoading, isAuthenticated, router, user, join, next, joinCourse])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()

@@ -1,8 +1,4 @@
-import type {
-  AccessRole,
-  Prisma,
-  SpaceIconType,
-} from "@prisma/client";
+import type { AccessRole, Prisma, SpaceIconType } from "@prisma/client";
 
 export interface SpaceRow {
   id: string;
@@ -15,6 +11,7 @@ export interface SpaceRow {
   createdAt: Date;
   updatedAt: Date;
   restricted: boolean;
+  commentsEnabled?: boolean;
   _count?: { pages: number };
 }
 
@@ -32,6 +29,9 @@ export function toSpaceDto(
     emoji: s.emoji,
     descriptionContent: s.descriptionContent,
     restricted: s.restricted,
+    ...(s.commentsEnabled !== undefined
+      ? { commentsEnabled: s.commentsEnabled }
+      : {}),
     myRole,
     organizationId: orgId,
     createdBy: s.createdBy,

@@ -30,7 +30,7 @@ export async function loadSnapshot(
     select: { id: true, name: true, orgNodeId: true, isActive: true },
   })
   const users = await db.user.findMany({
-    where: { organizationId: orgId, email: { in: emails } },
+    where: { organizationId: orgId, email: { in: emails }, learnerAccountId: null },
     select: {
       id: true,
       email: true,

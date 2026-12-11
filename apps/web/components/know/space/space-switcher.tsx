@@ -67,7 +67,10 @@ export function SpaceSwitcher({ space }: { space: Space }) {
                 />
                 <span className="truncate">{s.name}</span>
                 {s.restricted && (
-                  <LockIcon className="ml-auto text-muted-foreground" aria-label={t("restricted")} />
+                  <LockIcon
+                    className="ml-auto text-muted-foreground"
+                    aria-label={t("restricted")}
+                  />
                 )}
               </Link>
             </DropdownMenuItem>

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   HttpCode,
   HttpStatus,
   Post,
@@ -124,6 +125,12 @@ export class MfaController {
     const claims = token ? this.tokens.verify(token, ["access"]) : null;
     if (!claims) throw new UnauthorizedException();
     const user = await this.authUser.load(claims.sub, claims.sid);
+    // No 2FA for external learners in v1 (docs/specs/grow/public-courses).
+    if (user.isExternal)
+      throw new ForbiddenException({
+        code: "EXTERNAL_NOT_ALLOWED",
+        message: "This is not available to external learners",
+      });
     return { userId: user.id, sessionId: claims.sid };
   }
 }

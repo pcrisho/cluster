@@ -11,8 +11,9 @@ import {
 import { Throttle } from "@nestjs/throttler";
 import { NotificationService } from "./notification.service";
 import { ListNotificationsQueryDto } from "./dto/list-notifications.dto";
-import { CurrentUser } from "../../common/decorators";
+import { AllowExternal, CurrentUser } from "../../common/decorators";
 
+@AllowExternal()
 @Controller("notifications")
 export class NotificationController {
   constructor(private readonly notificationService: NotificationService) {}

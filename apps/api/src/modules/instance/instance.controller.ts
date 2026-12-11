@@ -1,6 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Post } from "@nestjs/common"
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from "@nestjs/common"
 import { Actor, Public, SuperAdminOnly, type ActorContext } from "../../common/decorators"
 import { InstanceService } from "./instance.service"
+import { InstanceLearnersService } from "./instance-learners.service"
+import { SearchPageQueryDto } from "../../common/search-page.dto"
 import {
   CreateOrganizationDto,
   UpdateInstanceSettingsDto,
@@ -9,7 +11,10 @@ import {
 
 @Controller("instance")
 export class InstanceController {
-  constructor(private readonly instanceService: InstanceService) {}
+  constructor(
+    private readonly instanceService: InstanceService,
+    private readonly learners: InstanceLearnersService,
+  ) {}
 
   @Public()
   @Get("public")
@@ -55,5 +60,25 @@ export class InstanceController {
     @Body() dto: UpdateOrganizationStatusDto,
   ) {
     return this.instanceService.updateOrganization(id, actor, dto)
+  }
+
+  @SuperAdminOnly()
+  @Get("learners")
+  listLearners(@Query() query: SearchPageQueryDto) {
+    return this.learners.list(query)
+  }
+
+  @SuperAdminOnly()
+  @Post("learners/:id/block")
+  @HttpCode(HttpStatus.OK)
+  blockLearner(@Param("id", ParseUUIDPipe) id: string, @Actor() actor: ActorContext) {
+    return this.learners.setBlocked(id, true, actor)
+  }
+
+  @SuperAdminOnly()
+  @Post("learners/:id/unblock")
+  @HttpCode(HttpStatus.OK)
+  unblockLearner(@Param("id", ParseUUIDPipe) id: string, @Actor() actor: ActorContext) {
+    return this.learners.setBlocked(id, false, actor)
   }
 }

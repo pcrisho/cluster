@@ -11,6 +11,7 @@ import { useState, type ReactNode } from "react"
 
 import type {
   ComplianceReport,
+  ReportAudience,
   ReportFilters as Filters,
   ReportState,
 } from "@/lib/grow-api"
@@ -53,7 +54,7 @@ const CHIP_BUTTON =
 const CHIP_REMOVE =
   "shrink-0 rounded-full p-1 text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
 
-type ValueKey = "courseId" | "orgNodeId" | "positionId" | "status"
+type ValueKey = "pathId" | "courseId" | "orgNodeId" | "positionId" | "status"
 
 type Props = {
   filters: Filters
@@ -107,6 +108,67 @@ export function FilterSelect({
   )
 }
 
+/**
+ * The patch for an audience choice: externals show only with every course (scope=all), so it turns that on;
+ * turning scope off again takes externals away with it (see `scopePatch`).
+ */
+type AudiencePatch = Pick<Filters, "audience" | "scope">
+
+/** The audience in the URL; `all` is the default, so it is left out. */
+export function audienceParam(
+  search: URLSearchParams
+): ReportAudience | undefined {
+  const value = search.get("audience")
+  return value === "employees" || value === "externals" ? value : undefined
+}
+
+export function audiencePatch(audience?: string): AudiencePatch {
+  const next =
+    audience === "employees" || audience === "externals"
+      ? (audience as ReportAudience)
+      : undefined
+  return next === "externals"
+    ? { audience: next, scope: "all" }
+    : { audience: next }
+}
+
+export function scopePatch(
+  all: boolean,
+  filters: Pick<Filters, "audience">
+): AudiencePatch {
+  return all
+    ? { scope: "all" }
+    : {
+        scope: undefined,
+        ...(filters.audience === "externals" && { audience: undefined }),
+      }
+}
+
+/** Members or external participants; only for viewers who may see externals. */
+export function AudienceSelect({
+  id,
+  value,
+  onChange,
+}: {
+  id: string
+  value?: ReportAudience
+  onChange: (patch: AudiencePatch) => void
+}) {
+  const t = useTranslations("grow.reportFilters")
+  return (
+    <FilterSelect
+      id={id}
+      label={t("audience")}
+      value={value === "all" ? undefined : value}
+      options={(["employees", "externals"] as const).map((audience) => ({
+        id: audience,
+        name: t(`audiences.${audience}`),
+      }))}
+      onChange={(next) => onChange(audiencePatch(next))}
+    />
+  )
+}
+
 export function ReportFilters({
   filters,
   options,
@@ -137,6 +199,20 @@ export function ReportFilters({
         hint: String(summary[state]),
       })),
     },
+    ...(options.paths.length > 0
+      ? [
+          {
+            key: "pathId" as const,
+            label: t("path"),
+            options: options.paths.map((path) => ({
+              value: path.id,
+              label: path.archived
+                ? t("archivedCourse", { course: path.name })
+                : path.name,
+            })),
+          },
+        ]
+      : []),
     {
       key: "courseId",
       label: t("course"),
@@ -166,11 +242,19 @@ export function ReportFilters({
     },
   ]
 
-  const selectedOf = (key: ValueKey): string[] => filters[key] ?? []
+  // One path at a time: picking another replaces it.
+  const selectedOf = (key: ValueKey): string[] =>
+    key === "pathId"
+      ? filters.pathId
+        ? [filters.pathId]
+        : []
+      : (filters[key] ?? [])
   const setValues = (key: ValueKey, values: string[]) =>
-    onChange({
-      [key]: values.length ? values : undefined,
-    } as Partial<Filters>)
+    onChange(
+      key === "pathId"
+        ? { pathId: values.filter((v) => v !== filters.pathId).at(-1) }
+        : ({ [key]: values.length ? values : undefined } as Partial<Filters>)
+    )
   const valuesLabel = (category: (typeof categories)[number]) =>
     selectedOf(category.key)
       .map(
@@ -183,7 +267,10 @@ export function ReportFilters({
   const active = categories.filter(
     (category) => selectedOf(category.key).length > 0
   )
-  const activeCount = active.length + (filters.scope === "all" ? 1 : 0)
+  const audience =
+    filters.audience && filters.audience !== "all" ? filters.audience : null
+  const activeCount =
+    active.length + (filters.scope === "all" ? 1 : 0) + (audience ? 1 : 0)
   const hasFilters = activeCount > 0 || !!search
 
   return (
@@ -241,11 +328,16 @@ export function ReportFilters({
                 />
               </div>
             ))}
+            {options.audiences.length > 0 && (
+              <AudienceSelect
+                id="report-audience"
+                value={filters.audience}
+                onChange={onChange}
+              />
+            )}
             <ScopeSwitch
               checked={filters.scope === "all"}
-              onChange={(checked) =>
-                onChange({ scope: checked ? "all" : undefined })
-              }
+              onChange={(checked) => onChange(scopePatch(checked, filters))}
             />
           </PopoverContent>
         </Popover>
@@ -256,7 +348,7 @@ export function ReportFilters({
         )}
         <div className="ml-auto">{action}</div>
       </div>
-      {(active.length > 0 || filters.scope === "all") && (
+      {(active.length > 0 || filters.scope === "all" || audience) && (
         <div className="flex flex-wrap items-center gap-2">
           {active.map((category) => (
             <span key={category.key} className={CHIP}>
@@ -290,6 +382,22 @@ export function ReportFilters({
               </button>
             </span>
           ))}
+          {audience && (
+            <span className={CHIP}>
+              <span className="px-2 py-0.5">
+                <span className="text-muted-foreground">{t("audience")}: </span>
+                {t(`audiences.${audience}`)}
+              </span>
+              <button
+                type="button"
+                aria-label={t("removeFilter", { filter: t("audience") })}
+                onClick={() => onChange({ audience: undefined })}
+                className={CHIP_REMOVE}
+              >
+                <XIcon className="size-3" />
+              </button>
+            </span>
+          )}
           {filters.scope === "all" && (
             <span className={CHIP}>
               <span className="px-2 py-0.5">
@@ -300,7 +408,7 @@ export function ReportFilters({
                 aria-label={t("removeFilter", {
                   filter: t("includeArchivedVoluntary"),
                 })}
-                onClick={() => onChange({ scope: undefined })}
+                onClick={() => onChange(scopePatch(false, filters))}
                 className={CHIP_REMOVE}
               >
                 <XIcon className="size-3" />

@@ -25,6 +25,7 @@ export class SearchController {
     @Query("q") q: string,
     @Query("limit") limit: string | undefined,
     @Query("spaceId") spaceId: string | undefined,
+    @Query("publishedOnly") publishedOnly: string | undefined,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const parsedLimit = Math.max(1, Math.min(25, Number(limit) || 10));
@@ -33,8 +34,34 @@ export class SearchController {
       q ?? "",
       spaceId,
       parsedLimit,
+      publishedOnly === "true",
     );
     return { success: true, data };
+  }
+
+  /** Batch live-title/status lookup for inline `pageMention` chips. */
+  @Throttle({ default: { limit: 600, ttl: 60000 } })
+  @Get("pages/resolve")
+  async resolvePages(
+    @Query("ids") ids: string | undefined,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const list = (ids ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const data = await this.search.resolvePages(user, list);
+    return { success: true, data };
+  }
+
+  /** Files by name; asked beside `GET search` (pages). */
+  @Throttle({ default: { limit: 1200, ttl: 60000 } })
+  @Get("search/files")
+  files(
+    @Query() query: SearchQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.search.files(user, query.q, query.spaceId);
   }
 
   @Throttle({ default: { limit: 1200, ttl: 60000 } })

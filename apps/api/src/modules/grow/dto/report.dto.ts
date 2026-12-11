@@ -39,6 +39,11 @@ export class ReportQuery {
   @IsUUID("all", { each: true })
   courseId?: string[];
 
+  /** Only the courses of this learning path. */
+  @IsOptional()
+  @IsUUID("all")
+  pathId?: string;
+
   /** Any of these areas, each with the areas below it (OR). */
   @IsOptional()
   @Transform(commaList)
@@ -67,6 +72,11 @@ export class ReportQuery {
   @IsOptional()
   @IsIn(["assigned", "all"])
   scope?: "assigned" | "all";
+
+  /** `all` (default), `employees` or `externals` (external learners, docs/specs/grow/public-courses E13). */
+  @IsOptional()
+  @IsIn(["all", "employees", "externals"])
+  audience?: "all" | "employees" | "externals";
 
   /** `status` (default): overdue first, completed last; `due`: by due date, undated last. */
   @IsOptional()

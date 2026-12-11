@@ -137,7 +137,7 @@ export function StepEditor({
           courseId={courseId}
           step={step}
           editor={editor}
-          onTextChange={(doc) => content.trigger({ kind: "text", doc })}
+          onContentChange={content.trigger}
         />
       )}
     </div>

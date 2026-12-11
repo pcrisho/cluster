@@ -4,6 +4,7 @@ import { loadInstanceSettings } from "../../common/instance-settings";
 import { effectiveLocale } from "../../common/locale";
 import { bestEffort } from "../../common/best-effort";
 import { translate } from "../../i18n/translate";
+import { contactEmail } from "../../common/contact-email";
 import { MailService } from "../mail/mail.service";
 import type { ClientMeta } from "./auth.service";
 
@@ -31,7 +32,12 @@ export class SecurityMailService {
   ) {}
 
   /** `to` overrides the person's current address (an e-mail change warns the old one). */
-  notify(userId: string, notice: SecurityNotice, client: ClientMeta, to?: string) {
+  notify(
+    userId: string,
+    notice: SecurityNotice,
+    client: ClientMeta,
+    to?: string,
+  ) {
     return bestEffort(`security notice ${notice} to user ${userId}`, () =>
       this.send(userId, notice, client, to),
     );
@@ -48,6 +54,7 @@ export class SecurityMailService {
         where: { id: userId },
         select: {
           email: true,
+          externalEmail: true,
           firstName: true,
           locale: true,
           organization: { select: { locale: true, timezone: true } },
@@ -71,7 +78,7 @@ export class SecurityMailService {
       ip: client.ipAddress ?? translate(locale, "security.unknownAddress"),
     };
     await this.mail.send({
-      to: to ?? user.email,
+      to: to ?? contactEmail(user),
       subject: translate(locale, `security.${notice}.subject`),
       text: translate(locale, "security.text", params),
       html: translate(locale, "security.html", params, { html: true }),

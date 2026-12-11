@@ -28,6 +28,7 @@ export interface Post {
   excerpt: string | null
   images: string[]
   restricted: boolean
+  commentsEnabled: boolean
   audience: Principal[]
   hiddenAudienceCount?: number
   authorId: string
@@ -39,15 +40,49 @@ export interface Post {
   recentLikers: Liker[]
 }
 
-export interface Comment {
+export interface PostCommentReaction {
+  emoji: string
+  count: number
+  reactedByMe: boolean
+  users: { id: string; firstName: string; lastName: string }[]
+}
+
+export interface CommentMentionable {
   id: string
+  email: string
+  firstName: string
+  lastName: string
+  avatarUrl: string | null
+}
+
+export interface PostCommentItem {
+  id: string
+  postId: string
+  parentId: string | null
   body: string
   authorId: string
-  postId: string
+  author: Author
+  editedAt: string | null
   createdAt: string
   updatedAt: string
-  author: Author
+  reactions: PostCommentReaction[]
+  canEdit: boolean
+  canDelete: boolean
 }
+
+export interface PostCommentThread extends PostCommentItem {
+  replies: PostCommentItem[]
+}
+
+export interface PostCommentsMeta {
+  totalComments: number
+  totalRoots: number
+  remainingRoots: number
+  nextBefore: string | null
+  commentsEnabled: boolean
+}
+
+export type Comment = PostCommentThread
 
 export interface FeedMeta {
   cursor: string | null
@@ -64,6 +99,7 @@ export interface CreatePostData {
   isPinned?: boolean
   pinnedExpiresAt?: string
   restricted?: boolean
+  commentsEnabled?: boolean
   audience?: { type: PrincipalType; id: string }[]
 }
 
@@ -133,6 +169,9 @@ export const connectApi = {
   createPost: (data: CreatePostData) =>
     api.post<{ success: boolean; data: Post }>("/connect/posts", data),
 
+  getPost: (id: string) =>
+    api.get<{ success: boolean; data: Post }>(`/connect/posts/${id}`),
+
   updatePost: (id: string, data: Partial<CreatePostData>) =>
     api.patch<{ success: boolean; data: Post }>(`/connect/posts/${id}`, data),
 
@@ -155,19 +194,60 @@ export const connectApi = {
     }>(`/connect/posts/${postId}/likes?${params}`)
   },
 
-  getComments: (postId: string) =>
-    api.get<{ success: boolean; data: Comment[] }>(
-      `/connect/posts/${postId}/comments`
-    ),
+  getComments: (
+    postId: string,
+    options?: { limit?: number; before?: string; focusCommentId?: string }
+  ) => {
+    const params = new URLSearchParams()
+    if (options?.limit) params.set("limit", String(options.limit))
+    if (options?.before) params.set("before", options.before)
+    if (options?.focusCommentId)
+      params.set("focusCommentId", options.focusCommentId)
+    const qs = params.toString()
+    return api.get<{
+      success: boolean
+      data: PostCommentThread[]
+      meta: PostCommentsMeta
+    }>(`/connect/posts/${postId}/comments${qs ? `?${qs}` : ""}`)
+  },
 
-  createComment: (postId: string, body: string) =>
-    api.post<{ success: boolean; data: Comment }>(
-      `/connect/posts/${postId}/comments`,
-      { body }
+  createComment: (
+    postId: string,
+    payload: { body: string; parentId?: string; mentionUserIds?: string[] }
+  ) =>
+    api.post<{
+      success: boolean
+      data: PostCommentThread | PostCommentItem
+      meta: { commentsCount: number }
+    }>(`/connect/posts/${postId}/comments`, payload),
+
+  updateComment: (
+    commentId: string,
+    payload: { body: string; mentionUserIds?: string[] }
+  ) =>
+    api.patch<{ success: boolean; data: PostCommentItem }>(
+      `/connect/comments/${commentId}`,
+      payload
     ),
 
   deleteComment: (commentId: string) =>
-    api.del<{ success: boolean }>(`/connect/comments/${commentId}`),
+    api.del<{
+      success: boolean
+      data: { deletedCount: number; commentsCount: number }
+    }>(`/connect/comments/${commentId}`),
+
+  toggleCommentReaction: (commentId: string, emoji: string) =>
+    api.post<{
+      success: boolean
+      data: { reacted: boolean; reactions: PostCommentReaction[] }
+    }>(`/connect/comments/${commentId}/reactions`, { emoji }),
+
+  mentionables: (postId: string, q?: string) => {
+    const qs = q ? `?q=${encodeURIComponent(q)}` : ""
+    return api.get<{ success: boolean; data: CommentMentionable[] }>(
+      `/connect/posts/${postId}/mentionables${qs}`
+    )
+  },
 
   getDirectory: (params?: {
     search?: string

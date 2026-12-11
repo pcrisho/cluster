@@ -25,7 +25,7 @@ export class MemberAccessService {
 
   async issue(actor: ActorContext, memberId: string, dto: IssueAccessDto): Promise<IssuedAccess> {
     const member = await this.prisma.user.findFirst({
-      where: { id: memberId, organizationId: actor.orgId },
+      where: { id: memberId, organizationId: actor.orgId, learnerAccountId: null },
       select: { isSuperAdmin: true, isActive: true, passwordSetAt: true },
     })
     if (!member) throw new NotFoundException("Member not found")

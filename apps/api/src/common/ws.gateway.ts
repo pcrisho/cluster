@@ -49,7 +49,8 @@ export class WsGateway
       client.data.orgId = user.orgId;
       client.data.sessionId = claims.sid;
       client.join(`user:${user.id}`);
-      client.join(`org:${user.orgId}`);
+      // Organization-wide broadcasts are for members; an external learner hears only their own channel.
+      if (!user.isExternal) client.join(`org:${user.orgId}`);
       client.join(`session:${claims.sid}`);
       const expiry = setTimeout(
         () => client.disconnect(true),

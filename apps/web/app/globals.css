@@ -370,6 +370,15 @@
     --shadow-product-inset: inset 0 0 0 1px var(--surface-product-border);
 }
 
+/* Height of the app header; sticky and full-height layouts below it read this. The sidebar in icon
+   mode shrinks the header to 3rem (an off-canvas mobile sidebar is not inside the wrapper). */
+[data-slot="sidebar-wrapper"] {
+  --header-height: 4rem;
+}
+[data-slot="sidebar-wrapper"]:has([data-collapsible="icon"]) {
+  --header-height: 3rem;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -488,10 +497,68 @@
   background-color: var(--muted);
 }
 
+/* Notion-style drop indicator (`Dropcursor`) and drag/drop block feedback. */
+.editor-dropcursor {
+  background-color: var(--primary) !important;
+  height: 3px !important;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 20;
+  transition: top 90ms ease-out, left 90ms ease-out, width 90ms ease-out;
+}
+.editor-dropcursor::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: var(--primary);
+  transform: translateY(-50%);
+}
+.ProseMirror .editor-dragging-block {
+  opacity: 0.35;
+  transition: opacity 120ms ease;
+}
+@keyframes editor-drop-settle {
+  0% {
+    background-color: color-mix(in oklch, var(--primary) 16%, transparent);
+    border-radius: var(--radius-md);
+  }
+  100% {
+    background-color: transparent;
+    border-radius: var(--radius-md);
+  }
+}
+.ProseMirror .editor-dropped-block {
+  animation: editor-drop-settle 320ms ease-out;
+}
+
 @media screen and (max-width: 600px) {
   .editor-drag-handle {
     display: none;
   }
+}
+
+/* Inline KNOW page comment decorations (external anchors, no Yjs mutation). */
+.ProseMirror .know-comment-highlight {
+  background-color: var(--warning-subtle);
+  border-bottom: 2px solid var(--warning-border);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ProseMirror .know-comment-highlight:hover,
+.ProseMirror .know-comment-highlight.is-hovered {
+  background-color: color-mix(in srgb, var(--warning) 24%, transparent);
+  border-bottom-color: var(--warning);
+}
+
+.ProseMirror .know-comment-highlight.is-active {
+  background-color: color-mix(in srgb, var(--warning) 32%, transparent);
+  border-bottom-color: var(--warning);
 }
 
 /* Tighter typography for the ProseMirror surface so it visually
@@ -604,6 +671,284 @@
   line-height: normal;
   white-space: nowrap;
   user-select: none;
+}
+
+/* Fallback chip styling for `pageMention` in static HTML renders (when collab is not mounted). */
+.prose a.page-mention {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: calc(var(--radius) - 4px);
+  background-color: color-mix(in srgb, var(--muted) 70%, transparent);
+  padding: 0.125rem 0.375rem;
+  font-size: 0.92em;
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.prose a.page-mention:hover {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.prose a.page-mention-archived {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+/* Semantic highlight marks (`@tiptap/extension-highlight`). */
+.prose mark[data-highlight] {
+  color: inherit;
+  border-radius: 0.2rem;
+  padding: 0.05em 0.25em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.prose mark[data-highlight="neutral"] {
+  background-color: var(--neutral-subtle);
+}
+.prose mark[data-highlight="info"] {
+  background-color: var(--info-subtle);
+}
+.prose mark[data-highlight="success"] {
+  background-color: var(--success-subtle);
+}
+.prose mark[data-highlight="warning"] {
+  background-color: var(--warning-subtle);
+}
+.prose mark[data-highlight="danger"] {
+  background-color: var(--danger-subtle);
+}
+
+/* Semantic callout blocks (both live NodeView and static renderRichText). */
+.prose [data-type="callout"] {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--info-border);
+  background-color: var(--info-subtle);
+  padding: 0.625rem 0.875rem;
+  margin: 0.75rem 0;
+}
+.prose [data-type="callout"][data-tone="neutral"] {
+  border-color: var(--neutral-border);
+  background-color: var(--neutral-subtle);
+}
+.prose [data-type="callout"][data-tone="info"] {
+  border-color: var(--info-border);
+  background-color: var(--info-subtle);
+}
+.prose [data-type="callout"][data-tone="success"] {
+  border-color: var(--success-border);
+  background-color: var(--success-subtle);
+}
+.prose [data-type="callout"][data-tone="warning"] {
+  border-color: var(--warning-border);
+  background-color: var(--warning-subtle);
+}
+.prose [data-type="callout"][data-tone="danger"] {
+  border-color: var(--danger-border);
+  background-color: var(--danger-subtle);
+}
+
+/* Collapsible toggle blocks (`@tiptap/extension-details`). */
+.ProseMirror div[data-type="details"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0.5rem 0;
+}
+.ProseMirror div[data-type="details"] > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.125rem;
+  border-radius: var(--radius-sm);
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.ProseMirror div[data-type="details"] > button:hover {
+  background-color: var(--accent);
+  color: var(--foreground);
+}
+.ProseMirror div[data-type="details"] > button::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid currentColor;
+  transition: transform 0.15s ease;
+}
+.ProseMirror div[data-type="details"].is-open > button::before {
+  transform: rotate(90deg);
+}
+.ProseMirror div[data-type="details"] > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ProseMirror div[data-type="details"] summary {
+  list-style: none;
+  font-weight: 500;
+  line-height: 1.6;
+  min-height: 1.6em;
+  outline: none;
+}
+.ProseMirror div[data-type="details"] summary::-webkit-details-marker {
+  display: none;
+}
+.ProseMirror div[data-type="detailsContent"] {
+  margin-top: 0.25rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--border);
+}
+.ProseMirror div[data-type="detailsContent"][hidden] {
+  display: none;
+}
+.prose details {
+  margin: 0.5rem 0;
+}
+.prose details > summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.prose details > div[data-type="detailsContent"] {
+  margin-top: 0.25rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--border);
+}
+
+/* CodeBlockView resets `.ProseMirror pre` margin/bg inside its own card. */
+.ProseMirror .not-prose pre {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.75rem 1rem;
+}
+
+/* Syntax highlighting (`lowlight` / highlight.js) mapped to Cluster tokens. */
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-name,
+.hljs-tag {
+  color: var(--cat-1);
+}
+.hljs-string,
+.hljs-doctag,
+.hljs-regexp,
+.hljs-attribute,
+.hljs-addition {
+  color: var(--success-text);
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable,
+.hljs-template-variable {
+  color: var(--warning-text);
+}
+.hljs-title,
+.hljs-section,
+.hljs-type,
+.hljs-class .hljs-title,
+.hljs-function .hljs-title {
+  color: var(--info-text);
+}
+.hljs-attr,
+.hljs-property,
+.hljs-params {
+  color: var(--cat-7);
+}
+.hljs-deletion,
+.hljs-subst {
+  color: var(--danger-text);
+}
+
+/* Tables (`@tiptap/extension-table` TableKit): responsive wrapper + token styling. */
+.prose .tableWrapper {
+  overflow-x: auto;
+  margin: 0.75rem 0;
+  max-width: 100%;
+}
+.prose table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+.prose table td,
+.prose table th {
+  min-width: 5rem;
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.625rem;
+  vertical-align: top;
+  box-sizing: border-box;
+  position: relative;
+}
+.prose table th {
+  font-weight: 600;
+  text-align: left;
+  background-color: var(--muted);
+}
+.prose table td > p:first-child,
+.prose table th > p:first-child {
+  margin-top: 0;
+}
+.prose table td > p:last-child,
+.prose table th > p:last-child {
+  margin-bottom: 0;
+}
+.ProseMirror .selectedCell::after {
+  z-index: 2;
+  position: absolute;
+  content: "";
+  inset: 0;
+  background-color: color-mix(in oklch, var(--primary) 12%, transparent);
+  pointer-events: none;
+}
+.ProseMirror .column-resize-handle {
+  position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: -2px;
+  width: 4px;
+  background-color: var(--primary);
+  pointer-events: none;
+  z-index: 10;
+}
+.ProseMirror.resize-cursor {
+  cursor: col-resize;
+}
+
+/* Static HTML figure fallback (`renderRichText` with image caption/width). */
+.prose figure.editor-image-figure {
+  margin: 1rem auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.prose figure.editor-image-figure > img {
+  margin: 0;
+  border-radius: var(--radius-lg);
+}
+.prose figure.editor-image-figure > figcaption {
+  margin-top: 0.375rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  text-align: center;
 }
 
 /* ─── Glass surfaces (docs/specs/org/glass) ──────────────────────────── */

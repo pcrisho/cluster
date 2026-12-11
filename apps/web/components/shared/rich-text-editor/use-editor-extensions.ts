@@ -1,7 +1,11 @@
 import { useInsertionEffect, useMemo, useRef, useState } from "react"
-import type { Extensions as TiptapExtensions } from "@tiptap/core"
+import type { AnyExtension, Extensions as TiptapExtensions } from "@tiptap/core"
 
-import { getClientEditorExtensions } from "@/lib/rich-text/extensions-client"
+import {
+  getClientEditorExtensions,
+  type PageMentionsConfig,
+} from "@/lib/rich-text/extensions-client"
+import type { VideoUploadHandler } from "@/lib/rich-text/slash-items"
 
 export interface EditorCallbacks {
   /**
@@ -35,6 +39,22 @@ export interface EditorCallbacks {
     spaceId: string
     spaceName: string
   } | null>
+  /**
+   * Embedded whiteboards (KNOW pages): the node with its view, and how to create a board. The
+   * editor itself never imports KNOW; the page hands both in.
+   */
+  whiteboard?: {
+    node: AnyExtension
+    create: () => Promise<string | null>
+  }
+  /**
+   * Video blocks (GROW lessons): the node with its view and, when editing, the upload behind `/video`.
+   * Fixed at mount, like the whiteboard.
+   */
+  lessonVideo?: {
+    node: AnyExtension
+    upload?: VideoUploadHandler
+  }
 }
 
 interface UseEditorExtensionsOptions extends EditorCallbacks {
@@ -42,8 +62,8 @@ interface UseEditorExtensionsOptions extends EditorCallbacks {
   /** Appended to the default set. */
   extra?: TiptapExtensions
   collaborative?: boolean
-  /** The `@` popup that links KNOW pages; default on. */
-  pageMentions?: boolean
+  /** The `@`/`[[` popup that links KNOW pages; default on. */
+  pageMentions?: PageMentionsConfig
 }
 
 /**
@@ -59,7 +79,12 @@ export function useEditorExtensions({
   onImageUpload,
   onFileUpload,
   onCreatePage,
+  whiteboard,
+  lessonVideo,
 }: UseEditorExtensionsOptions): TiptapExtensions {
+  // Fixed at mount like the other callbacks: it decides the node view and the slash item.
+  const [board] = useState(whiteboard)
+  const [video] = useState(lessonVideo)
   const [has] = useState({
     image: !!onImageUpload,
     file: !!onFileUpload,
@@ -74,6 +99,12 @@ export function useEditorExtensions({
     pageRef.current = onCreatePage
   }, [onImageUpload, onFileUpload, onCreatePage])
 
+  const pmEnabled = pageMentions !== false
+  const pmPublishedOnly =
+    typeof pageMentions === "object" && Boolean(pageMentions.publishedOnly)
+  const pmOpenInNewTab =
+    typeof pageMentions === "object" && Boolean(pageMentions.openInNewTab)
+
   return useMemo(
     () =>
       // The refs are read only when the editor calls the callbacks (events), never during render.
@@ -84,11 +115,25 @@ export function useEditorExtensions({
           : undefined,
         onFileUpload: has.file ? (file) => fileRef.current!(file) : undefined,
         onCreatePage: has.page ? (title) => pageRef.current!(title) : undefined,
+        whiteboard: board,
+        lessonVideo: video,
         placeholder,
         extra,
         collaborative,
-        pageMentions,
+        pageMentions: pmEnabled
+          ? { publishedOnly: pmPublishedOnly, openInNewTab: pmOpenInNewTab }
+          : false,
       }),
-    [placeholder, extra, collaborative, pageMentions, has]
+    [
+      placeholder,
+      extra,
+      collaborative,
+      pmEnabled,
+      pmPublishedOnly,
+      pmOpenInNewTab,
+      has,
+      board,
+      video,
+    ]
   )
 }

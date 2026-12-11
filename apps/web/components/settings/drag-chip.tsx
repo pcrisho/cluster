@@ -8,17 +8,20 @@ export function DragChip({
   title,
   hint,
   invalid = false,
+  className,
 }: {
   icon: ReactNode
   title: string
   hint?: string
   invalid?: boolean
+  className?: string
 }) {
   return (
     <div
       className={cn(
         "flex w-max max-w-sm animate-in cursor-grabbing items-center gap-2 rounded-lg border bg-popover px-3 py-2 text-popover-foreground shadow-md duration-150 fade-in-0 zoom-in-95 motion-reduce:animate-none",
-        invalid && "cursor-not-allowed border-danger-border"
+        invalid && "cursor-not-allowed border-danger-border",
+        className
       )}
     >
       {icon}

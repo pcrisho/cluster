@@ -295,7 +295,7 @@ export function CourseEditor({ courseId }: { courseId: string }) {
             groupResizeBehavior="preserve-pixel-size"
             style={{ overflow: "visible" }}
           >
-            <aside className="sticky top-16 h-[calc(100svh-4rem)]">
+            <aside className="sticky top-(--header-height) h-[calc(100svh-var(--header-height))]">
               {outline}
             </aside>
           </ResizablePanel>

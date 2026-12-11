@@ -129,6 +129,21 @@ describe("KNOW page versions on the live document e2e", () => {
       expect((await versions(page)).map((v) => v.content)).toEqual([doc("old"), doc("written since")])
     })
 
+    it("publishing still succeeds without a version while collab cannot flush", async () => {
+      const page = await mkPage(true, "saved")
+      await prisma.page.update({ where: { id: page }, data: { status: "DRAFT" } })
+      const real = process.env.COLLAB_URL
+      process.env.COLLAB_URL = "http://127.0.0.1:1"
+      try {
+        const res = await http.patch(pageUrl(page, "")).set(admin.auth).send({ status: "PUBLISHED" }).expect(200)
+        expect(res.body.versionSaved).toBe(false)
+      } finally {
+        process.env.COLLAB_URL = real
+      }
+      expect((await prisma.page.findUniqueOrThrow({ where: { id: page } })).status).toBe("PUBLISHED")
+      expect(await versions(page)).toEqual([])
+    })
+
     it("answers 503 and changes nothing while collab is down", async () => {
       const page = await mkPage(true, "old")
       const old = await http.post(pageUrl(page, "/versions")).set(admin.auth).expect(201)

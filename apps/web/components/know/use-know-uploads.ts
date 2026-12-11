@@ -5,14 +5,16 @@ import { useCallback } from "react"
 import { compressForKnow } from "@/lib/compress-image"
 import { documentsApi, type DocumentOwner } from "@/lib/documents/api"
 import { knowApi } from "@/lib/know-api"
+import { useSpace } from "@/components/know/space/space-context"
 
 /**
  * Upload handlers of a KNOW rich-text body (a page body or a space description): images are
  * compressed and stored in the owner's image folder, other files become documents of the owner
- * and are inserted as file cards.
+ * and are inserted as file cards (and show in "Contents" and the tree at once).
  */
 export function useKnowUploads(owner: DocumentOwner) {
   const { kind, id } = owner
+  const { refreshFiles } = useSpace()
 
   const onImageUpload = useCallback(
     async (file: File) => {
@@ -29,6 +31,7 @@ export function useKnowUploads(owner: DocumentOwner) {
   const onFileUpload = useCallback(
     async (file: File) => {
       const doc = await documentsApi.create({ kind, id }, file)
+      void refreshFiles()
       return {
         documentId: doc.id,
         versionId: doc.currentVersion.id,
@@ -38,7 +41,7 @@ export function useKnowUploads(owner: DocumentOwner) {
         versionNumber: doc.currentVersion.version,
       }
     },
-    [kind, id]
+    [kind, id, refreshFiles]
   )
 
   return { onImageUpload, onFileUpload }

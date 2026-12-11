@@ -5,6 +5,7 @@ import {
   MaxLength,
   IsEnum,
   IsArray,
+  IsBoolean,
   IsUUID,
 } from "class-validator";
 import { PageIconType, PageStatus } from "@prisma/client";
@@ -41,4 +42,8 @@ export class UpdatePageDto {
   @IsOptional()
   @MaxLength(10)
   emoji?: string | null;
+
+  @IsBoolean()
+  @IsOptional()
+  commentsEnabled?: boolean;
 }

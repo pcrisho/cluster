@@ -1,10 +1,10 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@nestjs/common"
 import { Reflector } from "@nestjs/core"
 import type { ModuleKey, UserRole } from "@prisma/client"
-import { MODULE_KEY, ROLES_KEY, SUPERADMIN_KEY, type AuthenticatedUser } from "./decorators"
+import { ALLOW_EXTERNAL_KEY, MODULE_KEY, ROLES_KEY, SUPERADMIN_KEY, type AuthenticatedUser } from "./decorators"
 
 /**
- * Global guard (runs after JwtAuthGuard) that enforces @RequireModule,
+ * Global guard (runs after JwtAuthGuard) that enforces @AllowExternal, @RequireModule,
  * @SuperAdminOnly and @Roles metadata from the handler or its controller.
  */
 @Injectable()
@@ -18,6 +18,11 @@ export class AccessGuard implements CanActivate {
     if (!user) return true
 
     const targets = [context.getHandler(), context.getClass()]
+
+    // First, so an external never learns which module or role a closed route needs.
+    if (user.isExternal && !this.reflector.getAllAndOverride<boolean | undefined>(ALLOW_EXTERNAL_KEY, targets)) {
+      throw new ForbiddenException({ code: "EXTERNAL_NOT_ALLOWED", message: "This is not available to external learners" })
+    }
 
     const module = this.reflector.getAllAndOverride<ModuleKey | undefined>(MODULE_KEY, targets)
     if (module && !user.modules.includes(module)) {

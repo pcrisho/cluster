@@ -33,6 +33,12 @@ export class PostsController {
     return this.posts.getFeed(user, pagination.cursor, pagination.limit, sort === "recent" ? "recent" : "top")
   }
 
+  @Throttle({ default: { limit: 300, ttl: 60000 } })
+  @Get("posts/:id")
+  findOne(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.posts.getPostById(id, user)
+  }
+
   @Throttle({ default: { limit: 60, ttl: 60000 } })
   @Post("posts")
   create(@Body() dto: CreatePostDto, @CurrentUser() user: AuthenticatedUser) {

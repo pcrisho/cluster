@@ -57,7 +57,41 @@ export class CourseFilesService implements OnModuleInit {
   }
 
   /**
-   * Makes the uploaded video (the request body) the lesson's content; the previous video goes.
+   * A video for a lesson's text (the request body), stored under the course; the lesson that shows it
+   * references it when it is saved. Access is checked before a byte is read.
+   */
+  async uploadInlineVideo(
+    user: AuthenticatedUser,
+    courseId: string,
+    body: Readable & { headers: IncomingHttpHeaders },
+    name: unknown,
+  ): Promise<LessonFile> {
+    await this.access.requireCourse(user, courseId, "MANAGE");
+    return this.storeVideo(user.orgId, courseId, body, name);
+  }
+
+  private async storeVideo(
+    orgId: string,
+    courseId: string,
+    body: Readable & { headers: IncomingHttpHeaders },
+    name: unknown,
+  ): Promise<LessonFile> {
+    const fileName =
+      (typeof name === "string" && name.trim().slice(0, 255)) || "video";
+    const file = await receiveFile("video", body, fileName, this.gate);
+    const key = `${courseFilePrefix(orgId, courseId)}${randomUUID()}.${file.extension}`;
+    try {
+      await this.storage.putFile(key, file.path, file.size, file.mime);
+    } finally {
+      await rm(file.path, { force: true });
+      file.release();
+    }
+    return { key, name: fileName, size: file.size };
+  }
+
+  /**
+   * Makes the uploaded video (the request body) the lesson's content; the previous video goes, the
+   * text under it stays.
    * Access and the step are checked before a byte is read.
    */
   async uploadVideo(
@@ -77,26 +111,19 @@ export class CourseFilesService implements OnModuleInit {
         message: "Only a lesson holds a video",
       });
 
-    const fileName =
-      (typeof name === "string" && name.trim().slice(0, 255)) || "video";
-    const file = await receiveFile("video", body, fileName, this.gate);
-    const key = `${courseFilePrefix(user.orgId, step.courseId)}${randomUUID()}.${file.extension}`;
-    try {
-      await this.storage.putFile(key, file.path, file.size, file.mime);
-    } finally {
-      await rm(file.path, { force: true });
-      file.release();
-    }
+    const video = await this.storeVideo(user.orgId, step.courseId, body, name);
+    const { key } = video;
 
-    const content: LessonContent = {
-      kind: "video",
-      video: { key, name: fileName, size: file.size },
-    };
     // Read again: the lesson may have changed (or gone) while the file arrived.
     const saved = await this.prisma
       .$transaction(async (tx) => {
         const now = await tx.courseStep.findUnique({ where: { id: stepId } });
         if (!now) throw new NotFoundException("Step not found");
+        const before = now.content as unknown as LessonContent;
+        const content: LessonContent =
+          before.kind === "video" && before.doc !== undefined
+            ? { kind: "video", video, doc: before.doc }
+            : { kind: "video", video };
         const updated = await tx.courseStep.update({
           where: { id: stepId },
           data: { content: content as unknown as Prisma.InputJsonValue },

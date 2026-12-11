@@ -1,7 +1,12 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { CornerDownLeftIcon, FileTextIcon, SearchIcon } from "lucide-react"
+import {
+  CornerDownLeftIcon,
+  FileTextIcon,
+  LockIcon,
+  SearchIcon,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,6 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import type { PageTreeNode } from "@/lib/know-api"
+import { canEditSpace } from "@/lib/know-roles"
 import { cn } from "@/lib/utils"
 import { useTranslations } from "next-intl"
 
@@ -67,7 +73,12 @@ export function PageParentPicker({
   }, [pages, currentPageId])
 
   const available = useMemo(
-    () => pages.filter((p) => !excluded.has(p.id)),
+    () =>
+      pages.filter(
+        (p) =>
+          !excluded.has(p.id) &&
+          (p.myRole === undefined || canEditSpace(p.myRole))
+      ),
     [pages, excluded]
   )
 
@@ -161,6 +172,12 @@ export function PageParentPicker({
                 >
                   <FileTextIcon className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="flex-1 truncate">{p.title}</span>
+                  {(p.restricted || p.inheritedRestricted) && (
+                    <LockIcon
+                      aria-hidden
+                      className="size-3 shrink-0 text-muted-foreground"
+                    />
+                  )}
                 </button>
               </li>
             ))

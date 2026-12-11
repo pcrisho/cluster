@@ -21,9 +21,15 @@ export function ShareSpaceButton({
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => setOpen(true)}
+        aria-label={t("share")}
+        title={t("share")}
+      >
         <Share2Icon data-icon="inline-start" />
-        {t("share")}
+        <span className="max-lg:sr-only">{t("share")}</span>
       </Button>
       <ShareSpaceDialog
         spaceId={space.id}

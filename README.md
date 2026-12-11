@@ -8,12 +8,12 @@
   <p>
     <a href="https://clusterhq.app">Website</a> ·
     <a href="https://docs.clusterhq.app">Documentation (EN / ES)</a> ·
-    <a href="https://docs.clusterhq.app/en/changelog/0-2-0/">Changelog</a> ·
+    <a href="https://docs.clusterhq.app/en/changelog/0-3-0/">Changelog</a> ·
     <a href="SECURITY.md">Security</a>
   </p>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5e47e8?style=flat-square" alt="MIT License" /></a>
-    <a href="https://github.com/pcrisho/cluster/releases/tag/v0.2.0"><img src="https://img.shields.io/badge/release-v0.2.0-5e47e8?style=flat-square" alt="Release v0.2.0" /></a>
+    <a href="https://github.com/pcrisho/cluster/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-5e47e8?style=flat-square" alt="Release v0.3.0" /></a>
     <a href="https://github.com/pcrisho/cluster/actions/workflows/ci.yml"><img src="https://github.com/pcrisho/cluster/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <img src="https://img.shields.io/badge/languages-EN%20%7C%20ES-5e47e8?style=flat-square" alt="Languages EN and ES" />
   </p>
@@ -49,9 +49,9 @@ Modules can be enabled or disabled at the instance level and per organization. D
 
 | Module | Status | What it includes | Guide |
 |---|---|---|---|
-| **KNOW** | Built | Spaces, per-space access roles (`Viewer` / `Editor` / `Manager`), realtime Yjs/Hocuspocus editing, version diffs & restore, Markdown import/export, image/PDF viewer, and search. | [KNOW docs](https://docs.clusterhq.app/en/know/spaces-and-access/) |
-| **GROW** | Built | Courses with rich text, links, files, and uploaded MP4/WebM videos (up to 1 GB with HTTP byte-range streaming), quizzes with manual review, mandatory assignments, PDF certificates with public verification, dashboard, and CSV reports. | [GROW docs](https://docs.clusterhq.app/en/grow/courses-and-lessons/) |
-| **CONNECT** | Built | Company feed with reactions and comments, searchable member directory, interactive organization chart, and celebrations. | [Features summary](https://docs.clusterhq.app/en/evaluate/features-by-module/) |
+| **KNOW** | Built | Spaces, per-space access roles (`Viewer` / `Editor` / `Manager`), per-page access, realtime Yjs/Hocuspocus editing, multiplayer Excalidraw whiteboards, embeds, inline comments, page links and backlinks, version diffs & restore, Markdown import/export, file explorer with image/PDF viewer, and search. | [KNOW docs](https://docs.clusterhq.app/en/know/spaces-and-access/) |
+| **GROW** | Built | Courses with rich text, links, files, and uploaded MP4/WebM videos (up to 1 GB with HTTP byte-range streaming), learning paths and prerequisites, public courses for external learners, quizzes with manual review, mandatory assignments, PDF certificates with public verification, dashboard, and CSV reports. | [GROW docs](https://docs.clusterhq.app/en/grow/courses-and-lessons/) |
+| **CONNECT** | Built | Company feed with reactions and comment threads, searchable member directory, interactive organization chart, and celebrations. | [Features summary](https://docs.clusterhq.app/en/evaluate/features-by-module/) |
 | **LIFE** | In preparation | Employee wellbeing and day-to-day workflows (stub module). | [Overview](https://docs.clusterhq.app/en/overview/what-is-cluster/) |
 
 ---

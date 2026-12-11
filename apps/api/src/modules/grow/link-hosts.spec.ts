@@ -36,6 +36,14 @@ describe("embedUrl", () => {
       "https://www.loom.com/embed/0123456789abcdef0123456789abcdef",
     ],
     [
+      "https://loom.com/embed/0123456789abcdef",
+      "https://www.loom.com/embed/0123456789abcdef",
+    ],
+    [
+      "https://player.vimeo.com/video/76979871?h=a1b2c3d4e5",
+      "https://player.vimeo.com/video/76979871?h=a1b2c3d4e5",
+    ],
+    [
       "https://contoso.sharepoint.com/:v:/s/team/EabcDEF?e=1",
       "https://contoso.sharepoint.com/:v:/s/team/EabcDEF?e=1",
     ],
@@ -62,6 +70,7 @@ describe("embedUrl", () => {
     "https://www.youtube.com/watch?v=short",
     "https://vimeo.com/channels/staffpicks",
     "https://user:pass@www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://www.figma.com/design/AbCdEf1234567890/x", // not a lesson video host
     "javascript:alert(1)",
     "data:text/html,hi",
     "not a url",

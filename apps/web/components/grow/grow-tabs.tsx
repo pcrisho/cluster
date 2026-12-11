@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 
+import type { AuthUser } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
 import { canViewReports, isCourseManager } from "@/lib/grow-api"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -12,6 +13,12 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 const TABS = [
   { href: "/grow", key: "myLearning", show: () => true },
   { href: "/grow/catalog", key: "catalog", show: () => true },
+  // Paths are closed to external learners (docs/specs/grow/public-courses E8).
+  {
+    href: "/grow/paths",
+    key: "paths",
+    show: (user: AuthUser | null) => !user?.isExternal,
+  },
   { href: "/grow/certificates", key: "certificates", show: () => true },
   { href: "/grow/manage", key: "manage", show: isCourseManager },
   { href: "/grow/dashboard", key: "dashboard", show: canViewReports },

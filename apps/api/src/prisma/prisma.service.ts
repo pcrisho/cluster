@@ -25,7 +25,11 @@ export class PrismaService
       { disposeExternalPool: true },
     )
     // ydoc is an opaque, possibly multi-MB buffer: load it only with `omit: { ydoc: false }`.
-    super({ adapter, omit: { page: { ydoc: true }, space: { ydoc: true } } })
+    super({ adapter, omit: {
+        page: { ydoc: true },
+        space: { ydoc: true },
+        whiteboard: { ydoc: true },
+      }, })
   }
 
   async onModuleInit() {

@@ -33,7 +33,8 @@ export function TablePagination({
   total: number
   pageSizes?: number[]
   onPageChange: (page: number) => void
-  onPageSizeChange: (size: number) => void
+  /** Leave out for a fixed page size: the selector is hidden. */
+  onPageSizeChange?: (size: number) => void
 }) {
   const t = useTranslations("shared.tablePagination")
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
@@ -47,28 +48,30 @@ export function TablePagination({
         })}
       </p>
       <div className="flex items-center justify-between gap-4">
-        <Field orientation="horizontal" className="w-auto">
-          <FieldLabel htmlFor="table-page-size" className="whitespace-nowrap">
-            {t("rowsPerPage")}
-          </FieldLabel>
-          <Select
-            value={String(pageSize)}
-            onValueChange={(value) => onPageSizeChange(Number(value))}
-          >
-            <SelectTrigger id="table-page-size" size="sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {pageSizes.map((size) => (
-                  <SelectItem key={size} value={String(size)}>
-                    {size}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
+        {onPageSizeChange && (
+          <Field orientation="horizontal" className="w-auto">
+            <FieldLabel htmlFor="table-page-size" className="whitespace-nowrap">
+              {t("rowsPerPage")}
+            </FieldLabel>
+            <Select
+              value={String(pageSize)}
+              onValueChange={(value) => onPageSizeChange(Number(value))}
+            >
+              <SelectTrigger id="table-page-size" size="sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {pageSizes.map((size) => (
+                    <SelectItem key={size} value={String(size)}>
+                      {size}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
         <Pagination className="mx-0 w-auto">
           <PaginationContent>
             <PaginationItem>

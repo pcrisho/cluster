@@ -24,6 +24,7 @@ import {
 } from "./dto/password.dto";
 import { SameOrigin } from "./same-origin.guard";
 import {
+  AllowExternal,
   CurrentUser,
   type AuthenticatedUser,
   FILE_COOKIE,
@@ -119,6 +120,7 @@ export class AuthController {
     }
   }
 
+  @AllowExternal()
   @Throttle({ default: { limit: 120, ttl: 60000 } })
   @Get("me")
   me(@CurrentUser("id") userId: string) {
@@ -230,13 +232,10 @@ type SessionCookies = {
  * Moves the refresh and file tokens into their cookies; the JSON body carries neither. A 2FA challenge
  * (no session yet) passes through and sets nothing.
  */
-export function withSessionCookies<T extends object>(
-  res: Response,
-  result: T,
-) {
+export function withSessionCookies<T extends object>(res: Response, result: T) {
   if (!("refreshToken" in result)) return result;
-  const { refreshToken, fileToken, sessionExpiresAt, ...rest } =
-    result as T & SessionCookies;
+  const { refreshToken, fileToken, sessionExpiresAt, ...rest } = result as T &
+    SessionCookies;
   const maxAge = Math.max(0, sessionExpiresAt.getTime() - Date.now());
   res.cookie(SESSION_COOKIE, refreshToken, {
     ...sessionCookieOptions(),

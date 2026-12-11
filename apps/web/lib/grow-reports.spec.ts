@@ -14,6 +14,7 @@ const user = (
   locale: null,
   effectiveLocale: "en",
   isSuperAdmin: false,
+  isExternal: false,
   organizationId: "org",
   organization: {
     id: "org",
@@ -26,6 +27,7 @@ const user = (
     themingAllowed: false,
     memberProfileEditing: true,
     isolated: false,
+    knowCommentsEnabled: true,
   },
   modules: ["GROW"],
   capabilities: options.capabilities ?? [],
@@ -64,6 +66,7 @@ describe("reportQuery", () => {
         positionId: ["position"],
         status: ["OVERDUE", "NOT_STARTED"],
         scope: "all",
+        audience: "externals",
         sort: "due",
         order: "desc",
         q: "  Ana  ",
@@ -71,10 +74,16 @@ describe("reportQuery", () => {
         pageSize: 25,
       })
     ).toBe(
-      "courseId=course%2Cother&orgNodeId=area&positionId=position&status=OVERDUE%2CNOT_STARTED&scope=all&sort=due&order=desc&q=Ana&page=2&pageSize=25"
+      "courseId=course%2Cother&orgNodeId=area&positionId=position&status=OVERDUE%2CNOT_STARTED&scope=all&audience=externals&sort=due&order=desc&q=Ana&page=2&pageSize=25"
     )
     expect(
-      reportQuery({ scope: "assigned", sort: "status", order: "asc", page: 1 })
+      reportQuery({
+        scope: "assigned",
+        audience: "all",
+        sort: "status",
+        order: "asc",
+        page: 1,
+      })
     ).toBe("")
   })
 })

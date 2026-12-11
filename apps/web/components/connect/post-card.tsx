@@ -1,10 +1,11 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect, useRef } from "react"
 import {
   HeartIcon,
   MegaphoneIcon,
   MessageSquareIcon,
+  MessageSquareOffIcon,
   MoreHorizontalIcon,
   PencilIcon,
   Trash2Icon,
@@ -12,6 +13,7 @@ import {
   ChevronUpIcon,
 } from "lucide-react"
 import { toast } from "sonner"
+import { useTranslations } from "next-intl"
 
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/lib/auth-context"
@@ -32,27 +34,42 @@ import { PostAudienceBadge } from "@/components/connect/post-audience-badge"
 import { PostDetailDialog } from "@/components/connect/post-detail-dialog"
 import { PostDialog } from "@/components/connect/post-dialog"
 import { PostImages } from "@/components/connect/post-images"
-import { InlineComments } from "@/components/connect/inline-comments"
+import { PostComments } from "@/components/connect/comments/post-comments"
 import { ReactionAvatars } from "@/components/connect/reaction-avatars"
 import { withMyLike } from "@/components/connect/reactions"
 import { useDates } from "@/lib/i18n/use-dates"
-import { useTranslations } from "next-intl"
 
 interface PostCardProps {
   post: Post
+  defaultCommentsExpanded?: boolean
+  focusCommentId?: string | null
   onDeleted: (postId: string) => void
   onUpdated: () => void
+  onCommentsEnabledChanged?: (postId: string, enabled: boolean) => void
 }
 
-export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
+export function PostCard({
+  post,
+  defaultCommentsExpanded = false,
+  focusCommentId,
+  onDeleted,
+  onUpdated,
+  onCommentsEnabledChanged,
+}: PostCardProps) {
   const t = useTranslations("connect.post")
   const dates = useDates()
   const { user } = useAuth()
+  const cardRef = useRef<HTMLDivElement | null>(null)
+
   const [liked, setLiked] = useState(post.likedByMe)
   const [likesCount, setLikesCount] = useState(post._count.likes)
   const [isLikeAnimating, setIsLikeAnimating] = useState(false)
-  const [isCommentsExpanded, setIsCommentsExpanded] = useState(false)
+  const [isCommentsExpanded, setIsCommentsExpanded] = useState(
+    defaultCommentsExpanded
+  )
   const [commentsCount, setCommentsCount] = useState(post._count.comments)
+  const [commentsEnabled, setCommentsEnabled] = useState(post.commentsEnabled)
+  const [togglingComments, setTogglingComments] = useState(false)
 
   // Live counts arrive through the post prop (feed socket). Adjusting state
   // during render keeps the optimistic local value until the prop changes.
@@ -61,9 +78,8 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
     setSeenLikes(post._count.likes)
     setLikesCount(post._count.likes)
   }
-  // The people the count names travel with it, or the line says "and 1 more" with nobody before it.
-  const [likers, setLikers] = useState(post.recentLikers)
   const [seenLikers, setSeenLikers] = useState(post.recentLikers)
+  const [likers, setLikers] = useState(post.recentLikers)
   if (post.recentLikers !== seenLikers) {
     setSeenLikers(post.recentLikers)
     setLikers(post.recentLikers)
@@ -73,8 +89,26 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
     setSeenComments(post._count.comments)
     setCommentsCount(post._count.comments)
   }
+  const [seenEnabled, setSeenEnabled] = useState(post.commentsEnabled)
+  if (post.commentsEnabled !== seenEnabled) {
+    setSeenEnabled(post.commentsEnabled)
+    setCommentsEnabled(post.commentsEnabled)
+  }
+  const [seenDefaultExpanded, setSeenDefaultExpanded] = useState(
+    defaultCommentsExpanded
+  )
+  if (defaultCommentsExpanded !== seenDefaultExpanded) {
+    setSeenDefaultExpanded(defaultCommentsExpanded)
+    if (defaultCommentsExpanded) setIsCommentsExpanded(true)
+  }
 
-  const canDelete = () => {
+  useEffect(() => {
+    if (defaultCommentsExpanded && focusCommentId) {
+      cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
+    }
+  }, [defaultCommentsExpanded, focusCommentId])
+
+  const canManage = () => {
     if (!user) return false
     return post.authorId === user.id || user.role === "ADMIN"
   }
@@ -123,6 +157,38 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
     []
   )
 
+  const handleCommentsEnabledSync = useCallback(
+    (postId: string, enabled: boolean) => {
+      setCommentsEnabled(enabled)
+      onCommentsEnabledChanged?.(postId, enabled)
+    },
+    [onCommentsEnabledChanged]
+  )
+
+  const handleToggleComments = useCallback(async () => {
+    if (togglingComments) return
+    const next = !commentsEnabled
+    setTogglingComments(true)
+    try {
+      await connectApi.updatePost(post.id, { commentsEnabled: next })
+      setCommentsEnabled(next)
+      onCommentsEnabledChanged?.(post.id, next)
+      toast.success(
+        next ? t("commentsEnabledToast") : t("commentsDisabledToast")
+      )
+    } catch {
+      toast.error(t("commentsToggleFailed"))
+    } finally {
+      setTogglingComments(false)
+    }
+  }, [
+    togglingComments,
+    commentsEnabled,
+    post.id,
+    onCommentsEnabledChanged,
+    t,
+  ])
+
   const handleDelete = useCallback(async () => {
     try {
       await connectApi.deletePost(post.id)
@@ -135,6 +201,7 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
 
   return (
     <Card
+      ref={cardRef}
       className={cn(
         "animate-in duration-300 fade-in slide-in-from-top-2",
         post.isPinned && "ring-primary/30"
@@ -178,7 +245,7 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
               </div>
             </div>
 
-            {canDelete() && (
+            {canManage() && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -190,18 +257,31 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
                     <MoreHorizontalIcon />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-32">
+                <DropdownMenuContent align="end">
                   <PostDialog post={post} onPostSaved={onUpdated}>
                     <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                      <PencilIcon className="size-3" />
+                      <PencilIcon />
                       {t("edit")}
                     </DropdownMenuItem>
                   </PostDialog>
                   <DropdownMenuItem
-                    className="text-destructive"
+                    disabled={togglingComments}
+                    onSelect={() => void handleToggleComments()}
+                  >
+                    {commentsEnabled ? (
+                      <MessageSquareOffIcon />
+                    ) : (
+                      <MessageSquareIcon />
+                    )}
+                    {commentsEnabled
+                      ? t("disableComments")
+                      : t("enableComments")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
                     onClick={handleDelete}
                   >
-                    <Trash2Icon className="size-3" />
+                    <Trash2Icon />
                     {t("delete")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -210,13 +290,19 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
           </div>
 
           <PostDetailDialog
-            post={post}
+            post={{
+              ...post,
+              commentsEnabled,
+              _count: { ...post._count, comments: commentsCount, likes: likesCount },
+              likedByMe: liked,
+            }}
             onLikeToggled={(_postId, likedVal, count, recentLikers) => {
               setLiked(likedVal)
               setLikesCount(count)
               setLikers(recentLikers)
             }}
             onCommentCountChanged={handleCommentCountChanged}
+            onCommentsEnabledChanged={handleCommentsEnabledSync}
           >
             <div className="cursor-pointer">
               {post.title && (
@@ -240,7 +326,6 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
 
           {/* Social Proof + Actions */}
           <div className="mt-3 space-y-2">
-            {/* Reaction Avatars */}
             {likesCount > 0 && (
               <ReactionAvatars
                 postId={post.id}
@@ -249,7 +334,6 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
               />
             )}
 
-            {/* Actions Bar */}
             <div className="flex items-center gap-2 sm:gap-4">
               <Button
                 variant="ghost"
@@ -269,7 +353,7 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
                     isLikeAnimating && "scale-125"
                   )}
                 />
-                {likesCount}
+                <span className="tabular-nums">{likesCount}</span>
               </Button>
 
               <Button
@@ -280,8 +364,12 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
                 aria-label={t("commentsCount", { count: commentsCount })}
                 className="text-muted-foreground"
               >
-                <MessageSquareIcon className="size-4" />
-                {commentsCount}
+                {commentsEnabled ? (
+                  <MessageSquareIcon className="size-4" />
+                ) : (
+                  <MessageSquareOffIcon className="size-4" />
+                )}
+                <span className="tabular-nums">{commentsCount}</span>
                 {isCommentsExpanded ? (
                   <ChevronUpIcon className="size-3" />
                 ) : (
@@ -292,10 +380,14 @@ export function PostCard({ post, onDeleted, onUpdated }: PostCardProps) {
           </div>
 
           {isCommentsExpanded && (
-            <div className="border-t border-border pt-2">
-              <InlineComments
+            <div className="mt-2 border-t border-border">
+              <PostComments
                 postId={post.id}
+                commentsEnabled={commentsEnabled}
+                variant="inline"
+                focusCommentId={focusCommentId}
                 onCommentCountChanged={handleCommentCountChanged}
+                onCommentsEnabledChanged={handleCommentsEnabledSync}
               />
             </div>
           )}

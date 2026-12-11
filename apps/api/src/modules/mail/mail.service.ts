@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common"
 import { ConfigService } from "@nestjs/config"
 import { createTransport, type Transporter } from "nodemailer"
+import { undeliverable } from "../../common/contact-email"
 
 export interface MailMessage {
   to: string
@@ -41,6 +42,11 @@ export class MailService {
   }
 
   async send(message: MailMessage): Promise<void> {
+    // An external member row's internal address (docs/specs/grow/public-courses E3): a bug upstream, never a send.
+    if (undeliverable(message.to)) {
+      this.logger.warn(`Mail "${message.subject}" refused: ${message.to} is an internal address`)
+      return
+    }
     if (!this.transport) {
       this.logger.log(`Mail "${message.subject}" not sent to ${message.to}: mail is off (SMTP_HOST is empty)`)
       return

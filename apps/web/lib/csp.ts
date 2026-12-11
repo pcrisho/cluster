@@ -3,13 +3,20 @@ export interface CspUrls {
   api: string
   ws: string
   collab: string
+  /** Public course sign-up shows a Turnstile captcha (a site key is set). */
+  turnstile?: boolean
 }
 
-/** Lesson videos (apps/api/src/modules/grow/link-hosts.ts makes these embed URLs). */
-const VIDEO_HOSTS = [
+/** Cloudflare Turnstile: its script and the iframe it draws the challenge in. */
+const TURNSTILE = "https://challenges.cloudflare.com"
+
+/** Iframe origins of lesson videos and KNOW embeds (`parseEmbedUrl` in @cluster/editor-schema makes these URLs). */
+const EMBED_HOSTS = [
   "https://www.youtube-nocookie.com",
   "https://player.vimeo.com",
   "https://drive.google.com",
+  "https://www.loom.com",
+  "https://embed.figma.com",
 ]
 
 const origin = (url: string) => new URL(url).origin
@@ -27,15 +34,18 @@ export function contentSecurityPolicy(
   dev: boolean
 ): string {
   const api = origin(urls.api)
+  const turnstile = urls.turnstile ? ` ${TURNSTILE}` : ""
   return [
     "default-src 'self'",
-    `script-src 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'nonce-${nonce}' 'strict-dynamic'${turnstile}${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${api}`,
     "font-src 'self' data:",
+    // Excalidraw subsets fonts for exports in a module worker it loads from the app's own bundle.
+    "worker-src 'self' blob:",
     `media-src 'self' blob: ${api}`,
     `connect-src 'self' ${[...new Set([api, origin(urls.ws), wsOrigin(urls.ws), origin(urls.collab)])].join(" ")}${dev ? " ws:" : ""}`,
-    `frame-src ${[api, ...VIDEO_HOSTS].join(" ")}`,
+    `frame-src ${[api, ...EMBED_HOSTS].join(" ")}${turnstile}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

@@ -13,6 +13,7 @@ import {
 import { useTranslations } from "next-intl"
 
 import { getErrorMessage } from "@/lib/api"
+import { cn } from "@/lib/utils"
 import {
   growApi,
   type Attempt,
@@ -170,6 +171,7 @@ export function QuizStep({
     <Button
       variant="ghost"
       disabled={!previous}
+      className={cn(!previous && "invisible")}
       onClick={() => previous && go(previous.id)}
     >
       <ArrowLeftIcon data-icon="inline-start" />

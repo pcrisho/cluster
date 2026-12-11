@@ -78,6 +78,11 @@ export class UpdateCourseDto {
   @IsBoolean()
   restricted?: boolean;
 
+  /** Previewable by link and open to external learners (docs/specs/grow/public-courses); refused on a restricted course. */
+  @IsOptional()
+  @IsBoolean()
+  public?: boolean;
+
   @IsOptional()
   @IsBoolean()
   sequential?: boolean;

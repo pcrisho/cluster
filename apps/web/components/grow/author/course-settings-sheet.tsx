@@ -1,7 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import { CopyIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { toast } from "sonner"
 
 import { useAuth } from "@/lib/auth-context"
 import type { AuthorCourse } from "@/lib/grow-api"
@@ -15,6 +17,12 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -25,6 +33,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { EntityGlyph } from "@/components/shared/entity-glyph"
 import { EntityIconPicker } from "@/components/shared/entity-icon-picker"
+import { PrerequisitesField } from "@/components/grow/author/prerequisites-field"
 import type { CourseEditorState } from "@/components/grow/author/use-course-editor"
 
 interface CourseSettingsSheetProps {
@@ -155,6 +164,18 @@ function SettingsFields({
       {isolated && !course.restricted && (
         <FieldDescription>{t("visibleToEveryMainNode")}</FieldDescription>
       )}
+      {/* Course managers who are not ADMIN cannot read the organization's switch: shown always, the API decides. */}
+      <SwitchField
+        id="course-public"
+        label={t("public")}
+        description={
+          course.restricted ? t("publicRestricted") : t("publicDescription")
+        }
+        checked={course.public}
+        disabled={course.restricted}
+        onChange={(isPublic) => void updateCourse({ public: isPublic })}
+      />
+      {course.public && <PublicLink courseId={course.id} />}
       <SwitchField
         id="course-certificate"
         label={t("issuesCertificate")}
@@ -164,7 +185,40 @@ function SettingsFields({
           void updateCourse({ issuesCertificate })
         }
       />
+      <PrerequisitesField courseId={course.id} />
     </FieldGroup>
+  )
+}
+
+function PublicLink({ courseId }: { courseId: string }) {
+  const t = useTranslations("grow")
+  const url = `${window.location.origin}/c/${courseId}`
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      toast.success(t("publicLinkCopied"))
+    } catch {
+      toast.error(t("publicLinkCopyFailed"))
+    }
+  }
+  return (
+    <Field>
+      <FieldLabel htmlFor="course-public-link">{t("publicLink")}</FieldLabel>
+      <InputGroup>
+        <InputGroupInput
+          id="course-public-link"
+          readOnly
+          value={url}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+        <InputGroupAddon align="inline-end">
+          <InputGroupButton onClick={() => void copy()}>
+            <CopyIcon data-icon="inline-start" />
+            {t("copyPublicLink")}
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+    </Field>
   )
 }
 
@@ -173,6 +227,7 @@ function SwitchField(props: {
   label: string
   description: string
   checked: boolean
+  disabled?: boolean
   onChange: (checked: boolean) => void
 }) {
   return (
@@ -184,6 +239,7 @@ function SwitchField(props: {
       <Switch
         id={props.id}
         checked={props.checked}
+        disabled={props.disabled}
         onCheckedChange={props.onChange}
       />
     </Field>

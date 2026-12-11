@@ -2,7 +2,7 @@ import { ExecutionContext, ForbiddenException } from "@nestjs/common"
 import { Reflector } from "@nestjs/core"
 import { ModuleKey, UserRole } from "@prisma/client"
 import { AccessGuard } from "./access.guard"
-import { MODULE_KEY, ROLES_KEY, SUPERADMIN_KEY, type AuthenticatedUser } from "./decorators"
+import { ALLOW_EXTERNAL_KEY, MODULE_KEY, ROLES_KEY, SUPERADMIN_KEY, type AuthenticatedUser } from "./decorators"
 import { effectiveModules } from "./instance-settings"
 import { slugify } from "./slugify"
 
@@ -15,6 +15,7 @@ const baseUser: AuthenticatedUser = {
   modules: [ModuleKey.KNOW],
   capabilities: [],
   locale: "en",
+  isExternal: false,
 }
 
 function run(metadata: Record<string, unknown>, user: AuthenticatedUser | undefined) {
@@ -33,6 +34,15 @@ function run(metadata: Record<string, unknown>, user: AuthenticatedUser | undefi
 describe("AccessGuard", () => {
   it("lets public (anonymous) routes through", () => {
     expect(run({ [ROLES_KEY]: [UserRole.ADMIN] }, undefined)).toBe(true)
+  })
+
+  it("refuses an external learner unless the route allows externals, before any other check", () => {
+    const external = { ...baseUser, isExternal: true, modules: [ModuleKey.GROW] }
+    const refused = expect.objectContaining({ response: expect.objectContaining({ code: "EXTERNAL_NOT_ALLOWED" }) })
+    expect(() => run({}, external)).toThrow(refused)
+    expect(() => run({ [MODULE_KEY]: ModuleKey.KNOW }, external)).toThrow(refused)
+    expect(run({ [ALLOW_EXTERNAL_KEY]: true, [MODULE_KEY]: ModuleKey.GROW }, external)).toBe(true)
+    expect(run({}, baseUser)).toBe(true)
   })
 
   it("allows a route of an enabled module", () => {

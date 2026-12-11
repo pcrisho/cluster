@@ -1,4 +1,4 @@
-import { throttleTracker } from "./throttle-tracker"
+import { signupEmailTracker, throttleTracker } from "./throttle-tracker"
 
 describe("throttleTracker", () => {
   const ip = "203.0.113.7"
@@ -32,5 +32,16 @@ describe("throttleTracker", () => {
     expect(throttleTracker({ ip, path: "/api/v1/auth/forgot-password", body: { email: "a@b.c" } })).toBe(`ip:${ip}`)
     expect(throttleTracker({ ip, path: "/api/v1/grow/verify/ABCD" })).toBe(`ip:${ip}`)
     expect(throttleTracker({ ip, path: "/api/v1/auth/login", body: null })).toBe(`ip:${ip}`)
+  })
+
+  it("counts public course sign-up per email for the second throttler, whatever the address", () => {
+    const path = "/api/v1/public/courses/c1/signup"
+    const one = signupEmailTracker({ ip, path, body: { email: "Ana@Acme.com " } })
+    expect(one).toBe(signupEmailTracker({ ip: "198.51.100.1", path, body: { email: "ana@acme.com" } }))
+    expect(one).not.toBe(signupEmailTracker({ ip, path, body: { email: "bob@acme.com" } }))
+    expect(signupEmailTracker({ ip, path: "/api/v1/auth/login", body: { email: "ana@acme.com" } })).toBeNull()
+    expect(signupEmailTracker({ ip, path, body: {} })).toBeNull()
+    // The first throttler still counts it per address.
+    expect(throttleTracker({ ip, path, body: { email: "ana@acme.com" } })).toBe(`ip:${ip}`)
   })
 })

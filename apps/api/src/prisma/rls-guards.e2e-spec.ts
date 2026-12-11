@@ -48,6 +48,7 @@ describe("row-level security guards on the schema", () => {
     "auth_challenges",
     "auth_events",
     "auth_sessions",
+    "learner_accounts",
     "login_throttle",
     "mfa_recovery_codes",
     "password_links",
@@ -156,7 +157,16 @@ describe("row-level security guards on the schema", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
-  it("puts the org_from_parent trigger on each of the 19 child tables", async () => {
+  it("refuses the app role a read of the learner accounts", async () => {
+    await expect(
+      withOrg(
+        "00000000-0000-0000-0000-000000000000",
+        async () => await app.$queryRaw`SELECT 1 FROM learner_accounts LIMIT 1`,
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("puts the org_from_parent trigger on each of the 27 child tables", async () => {
     const children = await system.$queryRaw<
       { name: string; triggers: number }[]
     >`
@@ -169,7 +179,7 @@ describe("row-level security guards on the schema", () => {
       JOIN pg_attrdef d ON d.adrelid = at.attrelid AND d.adnum = at.attnum
       WHERE at.attname = 'organizationId' AND n.nspname = 'public' AND c.relkind = 'r'
         AND pg_get_expr(d.adbin, d.adrelid) LIKE '%app_org_id()%'`;
-    expect(children.length).toBe(19);
+    expect(children.length).toBe(27);
     expect(children.filter((c) => c.triggers !== 1).map((c) => c.name)).toEqual(
       [],
     );
