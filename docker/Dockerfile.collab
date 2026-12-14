@@ -1,9 +1,10 @@
-FROM node:24.22.3-alpine AS base
+FROM node:24.23.0-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 WORKDIR /app
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY patches ./patches
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
 COPY apps/collab/package.json ./apps/collab/
@@ -19,7 +20,7 @@ RUN pnpm --filter @cluster/editor-schema build && pnpm --filter @cluster/collab 
 
 # shortcut: ships the full (dev included) node_modules, like the API image. Switch to
 # `pnpm deploy --prod` if image size matters.
-FROM node:24.22.3-alpine AS runner
+FROM node:24.23.0-alpine AS runner
 ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 collab
 WORKDIR /app

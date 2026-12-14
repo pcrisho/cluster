@@ -1,9 +1,10 @@
-FROM node:24.22.3-alpine AS base
+FROM node:24.23.0-alpine AS base
 RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 WORKDIR /app
 
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY patches ./patches
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
 COPY packages/editor-schema/package.json ./packages/editor-schema/
@@ -29,7 +30,7 @@ COPY . .
 # The web build copies Excalidraw's fonts into apps/web/public/excalidraw-assets/ (scripts/copy-excalidraw-assets.mjs).
 RUN pnpm --filter @cluster/editor-schema build && pnpm --filter @cluster/theme build && pnpm --filter @cluster/web build
 
-FROM node:24.22.3-alpine AS runner
+FROM node:24.23.0-alpine AS runner
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
 WORKDIR /app

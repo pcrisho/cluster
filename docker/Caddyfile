@@ -21,11 +21,12 @@
 		}
 	}
 
-	# Lesson video upload: the body is the file (up to 1 GB), streamed to the API (Caddy does not buffer
-	# request bodies) and the API waits up to 1 h for a slow client. Only this route.
+	# Lesson video uploads (a video lesson, or a video inside lesson text): the body is the file (up to
+	# 1 GB), streamed to the API (Caddy does not buffer request bodies) and the API waits up to 1 h for a
+	# slow client. Only these routes (same as isLessonVideoUpload in the API).
 	@video {
 		method PUT
-		path_regexp ^/api/v1/grow/steps/[^/]+/video$
+		path_regexp ^/api/v1/grow/(steps/[^/]+/video|courses/[^/]+/videos)$
 	}
 	handle @video {
 		request_body {

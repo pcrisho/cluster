@@ -803,7 +803,9 @@
           "UPDATE": "updated the organization settings",
           "SET_THEMING": "changed whether the organization can customize its theme",
           "SET_ISOLATION": "changed whether the main nodes are isolated",
-          "SET_KNOW_COMMENTS": "changed whether comments are enabled in KNOW"
+          "SET_KNOW_COMMENTS": "changed whether comments are enabled in KNOW",
+          "EXPORT_ACCESS": "exported the access details of members without a password",
+          "IMPORT_MEMBERS": "imported members from a spreadsheet"
         },
         "OrgNode": {
           "CREATE": "created an area",
@@ -820,7 +822,8 @@
           "DELETE": "deleted a position"
         },
         "User": {
-          "UPDATE": "edited the details of a member"
+          "UPDATE": "edited the details of a member",
+          "ISSUE_ACCESS": "created an access link or password for a member"
         },
         "UserProfile": {
           "SET_ASSIGNMENT": "changed the area and position of a member"
@@ -854,7 +857,8 @@
         "Document": {
           "CREATE": "added a document",
           "UPDATE": "edited a document",
-          "DELETE": "deleted a document"
+          "DELETE": "deleted a document",
+          "MOVE": "moved a document"
         },
         "DocumentVersion": {
           "CREATE": "uploaded a document version"
@@ -865,7 +869,8 @@
           "PUBLISH": "published a course",
           "ARCHIVE": "archived a course",
           "RESTORE": "restored a course",
-          "DELETE": "deleted a course"
+          "DELETE": "deleted a course",
+          "SET_PREREQUISITES": "changed the prerequisites of a course"
         },
         "CourseAssignment": {
           "CREATE": "assigned a course",
@@ -881,11 +886,27 @@
         "InstanceSettings": {
           "SET_NODE_ISOLATION": "changed whether organizations can isolate their main nodes",
           "SET_KNOW_COMMENTS": "changed whether organizations can enable comments in KNOW",
-          "SET_PUBLIC_COURSES": "changed the public courses settings of the instance"
+          "SET_PUBLIC_COURSES": "changed the public courses settings of the instance",
+          "UPDATE_THEME": "changed the instance theme",
+          "SET_ORG_THEMING": "changed whether organizations can customize their theme",
+          "SET_BREACH_CHECK": "changed whether passwords are checked against known breaches"
         },
         "LearnerAccount": {
           "BLOCK": "blocked a learner account",
           "UNBLOCK": "unblocked a learner account"
+        },
+        "PageAccess": {
+          "SET": "changed who can access a page",
+          "REMOVE": "removed access to a page"
+        },
+        "LearningPath": {
+          "CREATE": "created a learning path",
+          "UPDATE": "edited a learning path",
+          "SET_COURSES": "changed the courses of a learning path",
+          "PUBLISH": "published a learning path",
+          "ARCHIVE": "archived a learning path",
+          "RESTORE": "restored a learning path",
+          "DELETE": "deleted a learning path"
         }
       }
     },
@@ -2135,6 +2156,7 @@
       "iconFailed": "Couldn't update the icon",
       "statusFailed": "Couldn't update the status",
       "published": "Published and version saved",
+      "publishedBoard": "Published",
       "publishedNoVersion": "Published, but the version could not be saved",
       "moveFailed": "Couldn't move the page",
       "tagsFailed": "Couldn't update the tags"

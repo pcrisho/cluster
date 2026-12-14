@@ -8,12 +8,12 @@
   <p>
     <a href="https://clusterhq.app">Website</a> ·
     <a href="https://docs.clusterhq.app">Documentation (EN / ES)</a> ·
-    <a href="https://docs.clusterhq.app/en/changelog/0-3-0/">Changelog</a> ·
+    <a href="https://docs.clusterhq.app/en/changelog/0-3-1/">Changelog</a> ·
     <a href="SECURITY.md">Security</a>
   </p>
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5e47e8?style=flat-square" alt="MIT License" /></a>
-    <a href="https://github.com/pcrisho/cluster/releases/tag/v0.3.0"><img src="https://img.shields.io/badge/release-v0.3.0-5e47e8?style=flat-square" alt="Release v0.3.0" /></a>
+    <a href="https://github.com/pcrisho/cluster/releases/tag/v0.3.1"><img src="https://img.shields.io/badge/release-v0.3.1-5e47e8?style=flat-square" alt="Release v0.3.1" /></a>
     <a href="https://github.com/pcrisho/cluster/actions/workflows/ci.yml"><img src="https://github.com/pcrisho/cluster/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <img src="https://img.shields.io/badge/languages-EN%20%7C%20ES-5e47e8?style=flat-square" alt="Languages EN and ES" />
   </p>
