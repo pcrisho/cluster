@@ -1,7 +1,7 @@
 "use client"
 
 import "@excalidraw/excalidraw/index.css"
-import { useState } from "react"
+import { useCallback, useState } from "react"
 import { useLocale } from "next-intl"
 import { useTheme } from "next-themes"
 import { Excalidraw } from "@excalidraw/excalidraw"
@@ -29,6 +29,14 @@ export default function ExcalidrawCollabCanvas({
   onApi,
 }: ExcalidrawCollabCanvasProps) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
+  // Excalidraw replaces its scene with `initialData` after an await once mounted (again on a
+  // StrictMode remount): the shared scene is painted after each of those, or it is wiped. A timer
+  // runs after that await's continuation, which is a microtask.
+  const [initialized, setInitialized] = useState(0)
+  const initialData = useCallback(() => {
+    setTimeout(() => setInitialized((n) => n + 1))
+    return null
+  }, [])
   const { resolvedTheme } = useTheme()
   const locale = useLocale()
   // Nothing is drawn before the shared scene arrived, or it would be merged with the wrong base.
@@ -38,6 +46,7 @@ export default function ExcalidrawCollabCanvas({
     boardId,
     collab,
     api,
+    initialized,
     canWrite: writable,
   })
 
@@ -48,6 +57,7 @@ export default function ExcalidrawCollabCanvas({
           setApi(ready)
           onApi?.(ready)
         }}
+        initialData={initialData}
         isCollaborating
         viewModeEnabled={!writable}
         theme={resolvedTheme === "dark" ? "dark" : "light"}

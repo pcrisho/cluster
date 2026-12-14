@@ -589,7 +589,7 @@
       "compliance": "Cumplimiento",
       "noMandatoryCourses": "Sin cursos obligatorios",
       "overdueCount": "{count, plural, one {# vencido} other {# vencidos}}",
-      "viewReport": "Ver reporte de cumplimiento"
+      "viewReport": "Ver informe de cumplimiento"
     },
     "areaTree": {
       "drag": "Mover “{name}”",
@@ -803,7 +803,9 @@
           "UPDATE": "actualizó la configuración de la organización",
           "SET_THEMING": "cambió si la organización puede personalizar su tema",
           "SET_ISOLATION": "cambió si los nodos principales están aislados",
-          "SET_KNOW_COMMENTS": "cambió si los comentarios están habilitados en KNOW"
+          "SET_KNOW_COMMENTS": "cambió si los comentarios están habilitados en KNOW",
+          "EXPORT_ACCESS": "exportó los accesos de los miembros sin contraseña",
+          "IMPORT_MEMBERS": "importó miembros desde una hoja de cálculo"
         },
         "OrgNode": {
           "CREATE": "creó un área",
@@ -820,7 +822,8 @@
           "DELETE": "eliminó un puesto"
         },
         "User": {
-          "UPDATE": "editó los datos de un miembro"
+          "UPDATE": "editó los datos de un miembro",
+          "ISSUE_ACCESS": "creó un enlace de acceso o una contraseña para un miembro"
         },
         "UserProfile": {
           "SET_ASSIGNMENT": "cambió el área y el puesto de un miembro"
@@ -854,7 +857,8 @@
         "Document": {
           "CREATE": "agregó un documento",
           "UPDATE": "editó un documento",
-          "DELETE": "eliminó un documento"
+          "DELETE": "eliminó un documento",
+          "MOVE": "movió un documento"
         },
         "DocumentVersion": {
           "CREATE": "subió una versión de un documento"
@@ -865,7 +869,8 @@
           "PUBLISH": "publicó un curso",
           "ARCHIVE": "archivó un curso",
           "RESTORE": "restauró un curso",
-          "DELETE": "eliminó un curso"
+          "DELETE": "eliminó un curso",
+          "SET_PREREQUISITES": "cambió los prerrequisitos de un curso"
         },
         "CourseAssignment": {
           "CREATE": "asignó un curso",
@@ -881,11 +886,27 @@
         "InstanceSettings": {
           "SET_NODE_ISOLATION": "cambió si las organizaciones pueden aislar sus nodos principales",
           "SET_KNOW_COMMENTS": "cambió si las organizaciones pueden habilitar comentarios en KNOW",
-          "SET_PUBLIC_COURSES": "cambió la configuración de cursos públicos de la instancia"
+          "SET_PUBLIC_COURSES": "cambió la configuración de cursos públicos de la instancia",
+          "UPDATE_THEME": "cambió el tema de la instancia",
+          "SET_ORG_THEMING": "cambió si las organizaciones pueden personalizar su tema",
+          "SET_BREACH_CHECK": "cambió si las contraseñas se comparan con filtraciones conocidas"
         },
         "LearnerAccount": {
           "BLOCK": "bloqueó una cuenta de participante",
           "UNBLOCK": "desbloqueó una cuenta de participante"
+        },
+        "PageAccess": {
+          "SET": "cambió quién puede acceder a una página",
+          "REMOVE": "quitó un acceso a una página"
+        },
+        "LearningPath": {
+          "CREATE": "creó una ruta de aprendizaje",
+          "UPDATE": "editó una ruta de aprendizaje",
+          "SET_COURSES": "cambió los cursos de una ruta de aprendizaje",
+          "PUBLISH": "publicó una ruta de aprendizaje",
+          "ARCHIVE": "archivó una ruta de aprendizaje",
+          "RESTORE": "restauró una ruta de aprendizaje",
+          "DELETE": "eliminó una ruta de aprendizaje"
         }
       }
     },
@@ -1053,7 +1074,7 @@
       "compliance": "Cumplimiento",
       "complianceTooltip": "{completed} de {total} cursos obligatorios completados",
       "complianceTooltipOverdue": "{completed} de {total} completados · {overdue, plural, one {# vencido} other {# vencidos}}",
-      "viewReport": "Ver reporte",
+      "viewReport": "Ver informe",
       "noManager": "Sin responsable",
       "peopleCount": "{count, plural, one {# persona} other {# personas}}"
     },
@@ -1158,7 +1179,7 @@
       "actions": "Acciones",
       "remove": "Retirar",
       "removeTitle": "¿Retirar a {name}?",
-      "removeBody": "Se cerrará su sesión y ya no podrá tomar los cursos de esta organización ni volver a unirse. Su progreso y sus certificados se conservan en los reportes.",
+      "removeBody": "Se cerrará su sesión y ya no podrá tomar los cursos de esta organización ni volver a unirse. Su progreso y sus certificados se conservan en los informes.",
       "removedToast": "Participante retirado",
       "emptyTitle": "Aún no hay participantes externos",
       "emptyBody": "Aquí aparecen las personas que se unen a uno de tus cursos públicos.",
@@ -1625,7 +1646,7 @@
       "ORG_NODE": "Áreas",
       "POSITION": "Puestos",
       "hasAccess": "Tiene acceso",
-      "placeholder": "Agrega personas, áreas o puestos",
+      "placeholder": "Agregar personas, áreas o puestos",
       "noMatch": "Nadie coincide con “{query}”.",
       "mainNode": "Nodo principal",
       "area": "Área"
@@ -2135,6 +2156,7 @@
       "iconFailed": "No se pudo actualizar el ícono",
       "statusFailed": "No se pudo actualizar el estado",
       "published": "Publicada y versión guardada",
+      "publishedBoard": "Publicada",
       "publishedNoVersion": "Publicada, pero no se pudo guardar la versión",
       "moveFailed": "No se pudo mover la página",
       "tagsFailed": "No se pudieron actualizar las etiquetas"
@@ -2360,7 +2382,7 @@
     "catalog": "Catálogo",
     "certificates": "Certificados",
     "manage": "Gestionar",
-    "dashboard": "Inicio",
+    "dashboard": "Panel",
     "reports": "Informes",
     "courseNotFound": "Curso no encontrado",
     "courseNotFoundBody": "Este curso no existe o no tienes acceso.",
@@ -2370,11 +2392,11 @@
     "courseMissingEditable": "Este curso no existe o no tienes permiso para editarlo.",
     "backToManage": "Volver a Gestionar",
     "startWithSection": "Empieza con una sección",
-    "addFirstLesson": "Añade la primera lección",
+    "addFirstLesson": "Agrega la primera lección",
     "sectionsDescription": "Las secciones agrupan las lecciones de un curso, como los capítulos de un libro.",
-    "lessonsDescription": "Las lecciones contienen el texto que leen las personas. Puedes añadir secciones y lecciones cuando quieras.",
-    "addSectionAndLesson": "Añadir una sección y una lección",
-    "addLesson": "Añadir una lección",
+    "lessonsDescription": "Las lecciones contienen el texto que leen las personas. Puedes agregar secciones y lecciones cuando quieras.",
+    "addSectionAndLesson": "Agregar una sección y una lección",
+    "addLesson": "Agregar una lección",
     "preview": "Vista previa",
     "assign": "Asignar",
     "settings": "Configuración",
@@ -2383,14 +2405,14 @@
     "outline": "Contenido",
     "outlineDescription": "Secciones y pasos de este curso",
     "noSections": "Todavía no hay secciones.",
-    "addSection": "Añadir sección",
+    "addSection": "Agregar sección",
     "actionsForSection": "Acciones para la sección {title}",
-    "addQuiz": "Añadir cuestionario",
+    "addQuiz": "Agregar cuestionario",
     "rename": "Cambiar nombre",
     "moveUp": "Mover arriba",
     "moveDown": "Mover abajo",
     "deleteSection": "Eliminar sección",
-    "addStep": "Añadir paso",
+    "addStep": "Agregar paso",
     "lesson": "Lección",
     "quiz": "Cuestionario",
     "renameSection": "Cambiar nombre de la sección",
@@ -2426,7 +2448,7 @@
     "keepIt": "Conservar",
     "replace": "Reemplazar",
     "actionsForStep": "Acciones para {title}",
-    "quizNeedsQuestion": "Añade al menos una pregunta",
+    "quizNeedsQuestion": "Agrega al menos una pregunta",
     "questionBankTooSmall": "Se seleccionan {bankSize} preguntas, pero solo hay {count}",
     "sectionNumber": "Sección {number}",
     "untitledQuiz": "Cuestionario sin título",
@@ -2440,7 +2462,7 @@
     "reviewsPending": "{count, plural, one {# pendiente de revisión} other {# pendientes de revisión}}",
     "newCourse": {
       "title": "Nuevo curso",
-      "description": "Comienza como borrador, visible solo para quienes gestionan cursos. Después podrás añadir secciones y lecciones.",
+      "description": "Comienza como borrador, visible solo para quienes gestionan cursos. Después podrás agregar secciones y lecciones.",
       "courseTitle": "Título",
       "courseDescription": "Descripción (opcional)",
       "descriptionPlaceholder": "¿Qué aprenderán las personas en este curso?",
@@ -2459,7 +2481,7 @@
       "mandatoryNotification": "Se notificará a quienes reciban una asignación obligatoria.",
       "archivedNotDeleted": "Los cursos publicados se pueden archivar, pero no eliminar.",
       "fixBeforePublishing": "Corrige estos problemas antes de publicar",
-      "noSteps": "Añade al menos un paso",
+      "noSteps": "Agrega al menos un paso",
       "quizNeedsQuestion": "«{title}» necesita al menos una pregunta",
       "quizBankTooLarge": "«{title}» selecciona {bankSize} preguntas, pero solo tiene {questionCount}",
       "quizPassScoreInvalid": "«{title}» necesita una puntuación mínima entre 0 y 100",
@@ -2492,7 +2514,7 @@
       "noCoursesMatch": "No hay cursos coincidentes",
       "noCourses": "Todavía no hay cursos",
       "tryAnotherFilter": "Prueba con otro estado o término de búsqueda.",
-      "emptyDescription": "Crea un curso, añade sus lecciones, publícalo y asígnalo.",
+      "emptyDescription": "Crea un curso, agrega sus lecciones, publícalo y asígnalo.",
       "course": "Curso",
       "status": "Estado",
       "learners": "Participantes",
@@ -2502,7 +2524,7 @@
     },
     "lessonFiles": {
       "tooLarge": "{files}: los archivos no pueden superar los 50 MB.",
-      "emptyTitle": "Añade archivos a esta lección",
+      "emptyTitle": "Agrega archivos a esta lección",
       "emptyDescription": "Los participantes podrán descargarlos desde la lección.",
       "chooseFiles": "Seleccionar archivos",
       "download": "Descargar {name}",
@@ -2542,7 +2564,7 @@
       "openInNewTab": "Abrir en una pestaña nueva"
     },
     "lessonEditor": {
-      "placeholder": "Escribe la lección. Usa / para añadir títulos, listas, imágenes y más"
+      "placeholder": "Escribe la lección. Usa / para agregar títulos, listas, imágenes y más"
     },
     "quizBuilder": {
       "passScore": "Puntuación mínima",
@@ -2559,7 +2581,7 @@
       "summaryPoints": "{count, plural, one {# punto} other {# puntos}}",
       "summaryDraw": "cada intento selecciona {count}",
       "saveWhenComplete": "Los cambios se guardan cuando todas las preguntas están completas.",
-      "addQuestion": "Añadir pregunta",
+      "addQuestion": "Agregar pregunta",
       "deleteQuestion": "¿Eliminar la pregunta {number}?",
       "deleteDescription": "No aparecerá en los nuevos intentos. Los intentos realizados conservarán sus preguntas.",
       "keepQuestion": "Conservar",
@@ -2589,7 +2611,7 @@
       "optionNumber": "Opción {number}",
       "optionOfQuestion": "Opción {option} de la pregunta {question}",
       "removeOption": "Quitar la opción {number}",
-      "addOption": "Añadir opción",
+      "addOption": "Agregar opción",
       "trueFalse": "Verdadero / Falso",
       "true": "Verdadero",
       "false": "Falso",
@@ -2866,7 +2888,7 @@
       "dueDate": "Fecha límite",
       "clearDueDate": "Quitar la fecha límite",
       "assigned": "Asignado",
-      "addPrincipals": "Añadir personas, áreas o puestos",
+      "addPrincipals": "Agregar personas, áreas o puestos",
       "cancelAdding": "Cancelar",
       "removeAssignment": "Quitar asignación",
       "remove": "Quitar a {name}",
@@ -3122,7 +3144,7 @@
       "email": "Correo electrónico",
       "joined": "Se unió",
       "phone": "Teléfono",
-      "position": "Cargo",
+      "position": "Puesto",
       "area": "Área",
       "areaManager": "Responsable del área",
       "role": "Rol",
@@ -3134,15 +3156,15 @@
       "onlyImages": "{name}: solo se permiten imágenes JPEG, PNG, WebP y GIF",
       "tooLarge": "{name}: la imagen debe pesar menos de 10 MB",
       "uploadFailed": "No se pudo subir {name}",
-      "tooMany": "Puedes añadir hasta {max} imágenes (quedan {remaining})",
-      "addHeadline": "Añadir titular",
+      "tooMany": "Puedes agregar hasta {max} imágenes (quedan {remaining})",
+      "addHeadline": "Agregar titular",
       "titlePlaceholder": "Título de la publicación (opcional)",
       "removeHeadline": "Quitar titular",
       "uploadPreview": "Vista previa de la imagen",
       "removeImage": "Quitar imagen",
       "expiresOn": "Vence el",
       "expiryPlaceholder": "Selecciona la fecha de vencimiento",
-      "addPhoto": "Añadir foto",
+      "addPhoto": "Agregar foto",
       "toggleAnnouncement": "Activar o desactivar anuncio",
       "bodyRequired": "Escribe algo antes de publicar",
       "expiryRequired": "Los anuncios fijados necesitan una fecha de vencimiento",
@@ -3178,7 +3200,7 @@
       "treeView": "Vista de árbol",
       "searchPlaceholder": "Buscar por nombre o correo…",
       "columns": "Columnas",
-      "addFilter": "Añadir filtro",
+      "addFilter": "Agregar filtro",
       "clearAll": "Quitar todos",
       "removeFilter": "Quitar filtro",
       "selectValue": "Seleccionar…",
@@ -3199,7 +3221,7 @@
         "email": "Correo electrónico",
         "bio": "Biografía",
         "area": "Área",
-        "position": "Cargo",
+        "position": "Puesto",
         "role": "Rol",
         "member": "Miembro"
       },
@@ -3218,7 +3240,7 @@
       "collapseArea": "Ocultar las subáreas de {area}"
     },
     "feed": {
-      "loadFailed": "No se pudo cargar el muro",
+      "loadFailed": "No se pudieron cargar las publicaciones",
       "loadMoreFailed": "No se pudieron cargar más publicaciones",
       "newPosts": "{count, plural, one {Mostrar # publicación nueva} other {Mostrar # publicaciones nuevas}}",
       "loadingMore": "Cargando más…",

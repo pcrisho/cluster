@@ -26,6 +26,11 @@ overrides:
   unzipper@<0.12.4: ^0.12.4
   lodash-es@<4.18.0: ^4.18.0
 
+patchedDependencies:
+  '@excalidraw/excalidraw@0.18.1':
+    hash: f2fc2e87b3a69b0d86b5e4c99233ed53e801b55bc9a2f92ada1e16a8990043b6
+    path: patches/@excalidraw__excalidraw@0.18.1.patch
+
 importers:
 
   .:
@@ -325,7 +330,7 @@ importers:
         version: 3.2.2(react@19.2.6)
       '@excalidraw/excalidraw':
         specifier: ^0.18.1
-        version: 0.18.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(immer@11.1.8)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
+        version: 0.18.1(patch_hash=f2fc2e87b3a69b0d86b5e4c99233ed53e801b55bc9a2f92ada1e16a8990043b6)(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(immer@11.1.8)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       '@floating-ui/dom':
         specifier: ^1.7.6
         version: 1.7.6
@@ -10536,7 +10541,7 @@ snapshots:
       '@eslint/core': 0.17.0
       levn: 0.4.1
 
-  '@excalidraw/excalidraw@0.18.1(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(immer@11.1.8)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
+  '@excalidraw/excalidraw@0.18.1(patch_hash=f2fc2e87b3a69b0d86b5e4c99233ed53e801b55bc9a2f92ada1e16a8990043b6)(@types/react-dom@19.2.3(@types/react@19.2.15))(@types/react@19.2.15)(immer@11.1.8)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)':
     dependencies:
       '@braintree/sanitize-url': 6.0.2
       '@excalidraw/laser-pointer': 1.3.1

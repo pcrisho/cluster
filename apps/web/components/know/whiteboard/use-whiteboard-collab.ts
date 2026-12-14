@@ -52,11 +52,14 @@ export function useWhiteboardCollab({
   boardId,
   collab,
   api,
+  initialized,
   canWrite,
 }: {
   boardId: string
   collab: CollabSnapshot | null
   api: ExcalidrawImperativeAPI | null
+  /** How many times Excalidraw finished loading its own (empty) scene; 0 = not yet. */
+  initialized: number
   canWrite: boolean
 }) {
   const ydoc = collab?.ydoc ?? null
@@ -138,7 +141,7 @@ export function useWhiteboardCollab({
 
   // First paint from the shared document, then every remote change.
   useEffect(() => {
-    if (!api || !ydoc || !synced) return
+    if (!api || !ydoc || !synced || !initialized) return
     clones.current.clear()
     applyRemote()
     const elements = ydoc.getMap<Element>("elements")
@@ -155,7 +158,7 @@ export function useWhiteboardCollab({
       elements.unobserve(onElements)
       files.unobserve(onFiles)
     }
-  }, [api, ydoc, synced, applyRemote, loadFiles])
+  }, [api, ydoc, synced, initialized, applyRemote, loadFiles])
 
   // Other writers' pointers and selections.
   useEffect(() => {

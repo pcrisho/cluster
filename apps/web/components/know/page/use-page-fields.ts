@@ -76,19 +76,22 @@ export function usePageFields(page: PageDetail, onUpdated: () => void) {
 
   const setStatus = async (status: PageStatus) => {
     if (status === draft.status) return
+    let saved = false
     let versionSaved = false
     await save(
       { status },
       async () => {
         const res = await knowApi.updatePage(page.id, { status })
+        saved = true
         versionSaved = res.versionSaved === true
       },
       t("statusFailed")
     )
-    if (status === "PUBLISHED")
-      toast[versionSaved ? "success" : "error"](
-        t(versionSaved ? "published" : "publishedNoVersion")
-      )
+    // Whiteboards keep no versions, so only a document can miss one.
+    if (!saved || status !== "PUBLISHED") return
+    if (page.kind === "WHITEBOARD") toast.success(t("publishedBoard"))
+    else if (versionSaved) toast.success(t("published"))
+    else toast.error(t("publishedNoVersion"))
   }
 
   const setParent = (parentId: string | null) =>

@@ -32,3 +32,6 @@ onlyBuiltDependencies:
   - prisma
   - sharp
   - unrs-resolver
+
+patchedDependencies:
+  "@excalidraw/excalidraw@0.18.1": patches/@excalidraw__excalidraw@0.18.1.patch
