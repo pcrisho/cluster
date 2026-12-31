@@ -1,4 +1,5 @@
 import {
+  BotIcon,
   Building2Icon,
   BriefcaseIcon,
   GlobeIcon,
@@ -34,6 +35,13 @@ const personal: SettingsItem[] = [
   { label: "account", href: "/settings/account", icon: UserRoundIcon },
 ]
 
+/** Only where AI agents are on, for people who may connect them. */
+const agents: SettingsItem = {
+  label: "agents",
+  href: "/settings/agents",
+  icon: BotIcon,
+}
+
 const organization: SettingsItem[] = [
   {
     label: "organization",
@@ -54,11 +62,20 @@ const instance: SettingsItem[] = [
   { label: "learners", href: "/settings/learners", icon: GraduationCapIcon },
 ]
 
+const mayConnectAgents = (user: AuthUser) =>
+  user.organization.agentsEnabled &&
+  user.modules.includes("KNOW") &&
+  !user.isExternal &&
+  (user.role === "ADMIN" || user.capabilities.includes("KNOW_AGENT_CONNECT"))
+
 /** Settings sections the user may open; sections without items are dropped. */
 export function settingsSections(user: AuthUser | null): SettingsSection[] {
   if (!user) return []
   const sections: SettingsSection[] = [
-    { title: "personal", items: personal },
+    {
+      title: "personal",
+      items: mayConnectAgents(user) ? [...personal, agents] : personal,
+    },
     {
       title: "organizationSection",
       items: user.role === "ADMIN" ? organization : [],

@@ -27,6 +27,7 @@ const CORE = [
   "storage",
   "notification",
   "collab",
+  "agents",
 ];
 const ALL_FEATURE_DIRS = Object.values(FEATURES).flat();
 
@@ -66,6 +67,9 @@ const SYSTEM_PRISMA_ALLOWED = [
   "src/modules/auth/auth-challenge.service.ts",
   "src/modules/auth/security-mail.service.ts",
   "src/modules/auth/learner.service.ts",
+  "src/modules/agents/agent-connections.service.ts",
+  "src/modules/agents/oauth/oauth-clients.service.ts",
+  "src/modules/agents/oauth/oauth.service.ts",
   "src/modules/instance/instance.service.ts",
   "src/modules/instance/instance-learners.service.ts",
   "src/modules/grow/certificates.service.ts",

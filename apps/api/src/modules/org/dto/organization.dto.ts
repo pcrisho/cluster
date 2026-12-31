@@ -74,6 +74,11 @@ export class UpdateOrganizationDto {
   @IsBoolean()
   knowCommentsEnabled?: boolean;
 
+  /** Members may connect AI agents (docs/specs/mcp/know-agents); needs the instance switch. */
+  @IsOptional()
+  @IsBoolean()
+  agentsEnabled?: boolean;
+
   /** Public courses (docs/specs/grow/public-courses); needs the instance switch. */
   @IsOptional()
   @IsBoolean()

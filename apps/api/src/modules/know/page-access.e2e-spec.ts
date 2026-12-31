@@ -301,6 +301,7 @@ describe("KNOW page access e2e", () => {
       await http
         .post(api(`/pages/${inheritedChild}/versions`))
         .set(editorDowngraded.auth)
+        .send({ label: "v1" })
         .expect(403);
       await http
         .get(api(`/pages/${inheritedChild}/versions`))

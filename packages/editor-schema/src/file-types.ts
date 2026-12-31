@@ -5,6 +5,8 @@
  * - `image` kind: shown inside a document body (the `image` node).
  * - `document` kind: attached as a file (`fileCard`, attached files, lesson files); every image
  *   type is also a document, and some (HEIC, SVG) are only that: they are downloaded, never shown.
+ * - `attachment` kind: a KNOW file: any document, plus the code files (`CODE_TYPES`) whose group the
+ *   instance turned on. Code is stored and served as plain text, never as something a browser runs.
  * - `video` kind: a GROW video lesson, played by the browser as is (no transcoding).
  * - `spreadsheet` kind: a workbook for the bulk import (`.xlsx` only, read by the API, never shown).
  *
@@ -16,6 +18,7 @@ export type FileSignature =
   | "zip"
   | "cfb"
   | "text"
+  | "code"
   | "jpeg"
   | "png"
   | "webp"
@@ -27,7 +30,15 @@ export type FileSignature =
   | "mp4"
   | "webm";
 
-export type FileKind = "image" | "document" | "video" | "spreadsheet";
+export type FileKind =
+  | "image"
+  | "document"
+  | "attachment"
+  | "video"
+  | "spreadsheet";
+
+/** Code files are allowed by group: `scripts` holds what a double click can run. */
+export type FileGroup = "code" | "scripts";
 
 export interface FileType {
   /** Canonical type, stored and sent back as `Content-Type`. */
@@ -42,6 +53,8 @@ export interface FileType {
   inline: boolean;
   /** Shown in the in-app viewer. */
   preview: boolean;
+  /** Only code files: the instance switch they depend on. */
+  group?: FileGroup;
 }
 
 const OOXML = "application/vnd.openxmlformats-officedocument";
@@ -50,7 +63,7 @@ export const FILE_TYPES: readonly FileType[] = [
   {
     mime: "image/jpeg",
     aliases: ["image/jpg", "image/pjpeg"],
-    extensions: ["jpg", "jpeg"],
+    extensions: ["jpg", "jpeg", "jpe", "jfif"],
     label: "JPEG image",
     signature: "jpeg",
     inline: true,
@@ -216,6 +229,26 @@ export const FILE_TYPES: readonly FileType[] = [
   },
 ];
 
+const codeTypes = (group: FileGroup, languages: string): FileType[] =>
+  languages.split(" ").map((extensions) => ({
+    mime: "text/plain",
+    extensions: extensions.split("/"),
+    label: "Code file",
+    signature: "code",
+    inline: false,
+    preview: false,
+    group,
+  }));
+
+/** One entry per language, its extensions separated by "/". `.env` is left out: it holds secrets. */
+export const CODE_TYPES: readonly FileType[] = [
+  ...codeTypes(
+    "code",
+    "py ipynb ts tsx jsx java kt cs go rs rb php c h cpp hpp swift scala dart lua r sql css scss less vue svelte json yaml/yml toml ini properties xml graphql proto tf md diff/patch log",
+  ),
+  ...codeTypes("scripts", "js/mjs/cjs html/htm sh bash zsh ps1 psm1 bat cmd"),
+];
+
 /** Played by every current browser without transcoding: MP4 (H.264 + AAC) and WebM. */
 export const VIDEO_TYPES: readonly FileType[] = [
   {
@@ -249,16 +282,20 @@ export const SPREADSHEET_MAX_BYTES = 5 * 1024 * 1024;
 export const MAX_BYTES: Record<FileKind, number> = {
   image: IMAGE_MAX_BYTES,
   document: DOCUMENT_MAX_BYTES,
+  attachment: DOCUMENT_MAX_BYTES,
   video: VIDEO_MAX_BYTES,
   spreadsheet: SPREADSHEET_MAX_BYTES,
 };
+
+const DOCUMENT_TYPE_ERROR =
+  "This file type isn't supported. Upload a PDF, Word, Excel, PowerPoint, Power BI, CSV, text, ZIP or image file.";
 
 /** Shown when a file is rejected for its type. */
 export const TYPE_ERROR: Record<FileKind, string> = {
   image:
     "This image type isn't supported. Use a JPEG, PNG, WebP, GIF, BMP or AVIF image.",
-  document:
-    "This file type isn't supported. Upload a PDF, Word, Excel, PowerPoint, Power BI, CSV, text, ZIP or image file.",
+  document: DOCUMENT_TYPE_ERROR,
+  attachment: DOCUMENT_TYPE_ERROR,
   video:
     "This video type isn't supported. Upload an MP4 (H.264) or WebM video.",
   spreadsheet: "Only Excel workbooks (.xlsx) can be imported.",
@@ -268,6 +305,7 @@ export const TYPE_ERROR: Record<FileKind, string> = {
 export const SIZE_ERROR: Record<FileKind, string> = {
   image: "Images can be up to 20 MB.",
   document: "Files can be up to 50 MB.",
+  attachment: "Files can be up to 50 MB.",
   video: "Videos can be up to 1 GB.",
   spreadsheet: "Workbooks can be up to 5 MB.",
 };
@@ -282,6 +320,7 @@ const GENERIC_MIMES = new Set([
 export function typesOfKind(kind: FileKind): readonly FileType[] {
   if (kind === "video") return VIDEO_TYPES;
   if (kind === "spreadsheet") return SPREADSHEET_TYPES;
+  if (kind === "attachment") return [...FILE_TYPES, ...CODE_TYPES];
   return kind === "image" ? FILE_TYPES.filter((t) => t.inline) : FILE_TYPES;
 }
 
@@ -307,9 +346,45 @@ export function fileTypeByName(
 }
 
 /**
- * The type a file is stored as, or null when it is not accepted. Candidates are the declared type
- * and the extension; the first whose signature matches the content wins, so a CSV that Windows
- * declares as Excel is still a CSV and a PNG declared as JPEG is rejected.
+ * Control characters and the ones that change the text direction: they hide a name's real extension.
+ */
+const UNSAFE_NAME_CHARS = /[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
+
+/** The name a file is stored and downloaded with, before its type is decided. */
+export function cleanFileName(name: string): string {
+  return name.replace(UNSAFE_NAME_CHARS, "").trim();
+}
+
+/** A name always carries an extension of its type: one without any gets the type's own. */
+export function storedFileName(name: string, type: FileType): string {
+  return name.includes(".") ? name : `${name}.${type.extensions[0]}`;
+}
+
+/**
+ * The types a file could be. A document is downloaded with its own name, so the name's extension
+ * decides and the declared type counts only when there is none: otherwise a script declared as plain
+ * text, or an installer declared as Word, would be accepted and keep its name. The other kinds never
+ * give the name back.
+ */
+function candidateTypes(
+  kind: FileKind,
+  name: string,
+  declaredMime: string,
+): FileType[] {
+  const byName = fileTypeByName(name, kind);
+  const declared = GENERIC_MIMES.has(declaredMime.toLowerCase())
+    ? null
+    : fileTypeByMime(declaredMime, kind);
+  const keepsName = kind === "document" || kind === "attachment";
+  const candidates =
+    keepsName && name.includes(".") ? [byName] : [declared, byName];
+  return candidates.filter((type) => type !== null);
+}
+
+/**
+ * The type a file is stored as, or null when it is not accepted: the first candidate whose signature
+ * matches the content, so a CSV that Windows declares as Excel is still a CSV and a PNG declared as
+ * JPEG is rejected.
  */
 export function resolveFileType(
   kind: FileKind,
@@ -317,18 +392,13 @@ export function resolveFileType(
   declaredMime: string,
   content: Uint8Array,
 ): { mime: string; extension: string; type: FileType } | null {
-  const candidates = [
-    GENERIC_MIMES.has(declaredMime.toLowerCase())
-      ? null
-      : fileTypeByMime(declaredMime, kind),
-    fileTypeByName(name, kind),
-  ];
-  for (const type of candidates) {
-    if (type && matchesSignature(content, type.signature)) {
-      return { mime: type.mime, extension: type.extensions[0], type };
-    }
-  }
-  return null;
+  const type = candidateTypes(kind, name, declaredMime).find((t) =>
+    matchesSignature(content, t.signature),
+  );
+  if (!type) return null;
+  // Code is stored under a plain text key: its content type comes from the key's extension.
+  const extension = type.group ? "txt" : type.extensions[0];
+  return { mime: type.mime, extension, type };
 }
 
 /** Whether a declared type or file name could be accepted at all (checked before the content arrives). */
@@ -337,17 +407,32 @@ export function isCandidateFile(
   name: string,
   declaredMime: string,
 ): boolean {
-  return !!(fileTypeByMime(declaredMime, kind) ?? fileTypeByName(name, kind));
+  return candidateTypes(kind, name, declaredMime).length > 0;
+}
+
+/** A file whose content the text viewer can show: plain text, CSV and code. */
+export function isTextType(type: FileType): boolean {
+  return type.signature === "text" || type.signature === "code";
 }
 
 export function canPreview(mime: string): boolean {
   return fileTypeByMime(mime)?.preview ?? false;
 }
 
-/** Value for `<input type="file" accept>`: types and extensions. */
-export function acceptAttribute(kind: FileKind): string {
+/**
+ * Value for `<input type="file" accept>`: types and extensions, code files only by extension (they
+ * share the plain text type) and only of the `groups` that are on.
+ */
+export function acceptAttribute(
+  kind: FileKind,
+  groups: readonly FileGroup[] = [],
+): string {
   return typesOfKind(kind)
-    .flatMap((t) => [t.mime, ...t.extensions.map((e) => `.${e}`)])
+    .filter((t) => !t.group || groups.includes(t.group))
+    .flatMap((t) => [
+      ...(t.group ? [] : [t.mime]),
+      ...t.extensions.map((e) => `.${e}`),
+    ])
     .join(",");
 }
 
@@ -380,6 +465,9 @@ export function matchesSignature(
       return at(0, 0xd0, 0xcf, 0x11, 0xe0);
     case "text":
       return isText(content);
+    case "code":
+      // Some Windows tools save scripts as UTF-16, which is full of NUL bytes: its mark tells it apart.
+      return at(0, 0xff, 0xfe) || at(0, 0xfe, 0xff) || isText(content);
     case "avif":
       return ftypBrands(content).some((b) => b === "avif" || b === "avis");
     case "heic": {

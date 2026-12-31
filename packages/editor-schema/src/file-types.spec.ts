@@ -1,4 +1,6 @@
 import {
+  CODE_TYPES,
+  FILE_TYPES,
   DOCUMENT_MAX_BYTES,
   IMAGE_MAX_BYTES,
   MAX_BYTES,
@@ -7,8 +9,13 @@ import {
   VIDEO_MAX_BYTES,
   acceptAttribute,
   canPreview,
+  cleanFileName,
+  fileTypeByMime,
+  isCandidateFile,
+  isTextType,
   matchesSignature,
   resolveFileType,
+  storedFileName,
   typesOfKind,
 } from "./file-types";
 
@@ -165,6 +172,118 @@ describe("resolveFileType", () => {
     expect(
       resolveFileType("image", "photo.jpeg", "image/jpeg", JPEG)?.extension,
     ).toBe("jpg");
+  });
+});
+
+describe("a document's name decides its type", () => {
+  const CFB = bytes(0xd0, 0xcf, 0x11, 0xe0, 0, 0);
+
+  it.each([
+    ["evil.html", "text/plain", TEXT],
+    ["run.ps1", "text/plain", TEXT],
+    // Windows drops a trailing dot when it saves the file.
+    ["run.ps1.", "text/plain", TEXT],
+    ["setup.msi", "application/msword", CFB],
+    ["tool.jar", "application/zip", ZIP],
+  ])("rejects %s declared as %s", (name, mime, content) => {
+    expect(resolveFileType("document", name, mime, content)).toBeNull();
+    expect(isCandidateFile("document", name, mime)).toBe(false);
+  });
+
+  it("rejects content that does not match the extension", () => {
+    expect(
+      resolveFileType("document", "photo.jpg", "image/png", PNG),
+    ).toBeNull();
+  });
+
+  it("uses the declared type only when the name has no extension", () => {
+    const pdf = resolveFileType("document", "Contrato", "application/pdf", PDF);
+    expect(pdf?.mime).toBe("application/pdf");
+    expect(storedFileName("Contrato", pdf!.type)).toBe("Contrato.pdf");
+    expect(storedFileName("report.final.PDF", pdf!.type)).toBe(
+      "report.final.PDF",
+    );
+  });
+
+  it("keeps accepting the JPEG names Windows writes", () => {
+    expect(
+      resolveFileType("document", "foto.jfif", "image/jpeg", JPEG)?.extension,
+    ).toBe("jpg");
+  });
+
+  it("cleans control and direction characters and outer spaces", () => {
+    expect(cleanFileName("factura\u202Efdp.txt\u0000 ")).toBe("facturafdp.txt");
+  });
+});
+
+describe("code files", () => {
+  const extensionsOf = (group: string) =>
+    CODE_TYPES.filter((t) => t.group === group)
+      .flatMap((t) => t.extensions)
+      .sort();
+
+  it("are attachments, never plain documents", () => {
+    const python = resolveFileType(
+      "attachment",
+      "main.py",
+      "text/x-python",
+      TEXT,
+    );
+    expect(python).toMatchObject({ mime: "text/plain", extension: "txt" });
+    expect(python?.type.group).toBe("code");
+    expect(
+      resolveFileType("document", "main.py", "text/x-python", TEXT),
+    ).toBeNull();
+    expect(
+      resolveFileType("attachment", "app.js", "text/javascript", TEXT)?.type
+        .group,
+    ).toBe("scripts");
+    // Browsers take .ts for an MPEG transport stream.
+    expect(
+      resolveFileType("attachment", "app.ts", "video/mp2t", TEXT)?.type.group,
+    ).toBe("code");
+  });
+
+  it("an attachment is also any document", () => {
+    expect(
+      resolveFileType("attachment", "a.pdf", "application/pdf", PDF)?.mime,
+    ).toBe("application/pdf");
+  });
+
+  it("must be text, UTF-16 with a byte order mark included", () => {
+    const sql = (...content: (number | string)[]) =>
+      resolveFileType("attachment", "q.sql", "", bytes(...content));
+    expect(sql(0xff, 0xfe, "S", 0, "E", 0)).not.toBeNull();
+    expect(sql(0xfe, 0xff, 0, "S", 0, "E")).not.toBeNull();
+    expect(sql("S", 0, "E", 0)).toBeNull();
+    expect(
+      resolveFileType("attachment", "run.py", "", bytes("MZ", 0, 0)),
+    ).toBeNull();
+  });
+
+  it("accepts exactly the formats of the spec", () => {
+    expect(extensionsOf("code")).toEqual(
+      "py ipynb ts tsx jsx java kt cs go rs rb php c h cpp hpp swift scala dart lua r sql css scss less vue svelte json yaml yml toml ini properties xml graphql proto tf md diff patch log"
+        .split(" ")
+        .sort(),
+    );
+    expect(extensionsOf("scripts")).toEqual(
+      "js mjs cjs html htm sh bash zsh ps1 psm1 bat cmd".split(" ").sort(),
+    );
+  });
+
+  it("never claims an extension or a type twice", () => {
+    const all = [...FILE_TYPES, ...CODE_TYPES].flatMap((t) => t.extensions);
+    expect(new Set(all).size).toBe(all.length);
+    expect(fileTypeByMime("text/plain", "attachment")?.extensions).toEqual([
+      "txt",
+    ]);
+  });
+
+  it("are text, as .txt and .csv are, and SVG is not", () => {
+    const names = FILE_TYPES.filter(isTextType).flatMap((t) => t.extensions);
+    expect(names.sort()).toEqual(["csv", "txt"]);
+    expect(CODE_TYPES.every(isTextType)).toBe(true);
   });
 });
 

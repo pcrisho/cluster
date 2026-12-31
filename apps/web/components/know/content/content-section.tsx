@@ -40,6 +40,7 @@ import { EntityGlyph } from "@/components/shared/entity-glyph"
 import { SortHead } from "@/components/shared/sort-head"
 import type { DocumentOwner } from "@/lib/documents/api"
 import { acceptAttribute } from "@/lib/documents/file-types"
+import { useFileGroups } from "@/lib/documents/use-file-groups"
 import type { DocumentListItem } from "@/lib/documents/types"
 import {
   DocumentIcon,
@@ -129,6 +130,7 @@ export function ContentSection({
       : fileDialogs.canWrite(row.doc)
   const openFile = fileDialogs.open
   const uploads = useFileUploads(owner, onFilesChanged)
+  const fileGroups = useFileGroups()
 
   // `?file=<id>` (from search) opens that file's viewer once; the parameter is dropped so a reload does not.
   const fileParam = useSearchParams().get("file")
@@ -230,6 +232,7 @@ export function ContentSection({
     ) : (
       <DocumentIcon
         mimetype={row.doc.currentVersion.mimetype}
+        name={row.doc.name}
         className="size-4 shrink-0 text-muted-foreground"
       />
     )
@@ -313,7 +316,7 @@ export function ContentSection({
           type="file"
           multiple
           hidden
-          accept={acceptAttribute("document")}
+          accept={acceptAttribute("attachment", fileGroups)}
           onChange={(e) => {
             uploads.start(Array.from(e.target.files ?? []))
             e.target.value = ""
@@ -408,7 +411,10 @@ export function ContentSection({
                     <TableCell className="text-muted-foreground">
                       {row.kind === "page"
                         ? t("page")
-                        : getMimeLabel(row.doc.currentVersion.mimetype)}
+                        : getMimeLabel(
+                            row.doc.currentVersion.mimetype,
+                            row.doc.name
+                          )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {updated(row)}
@@ -443,7 +449,7 @@ export function ContentSection({
                     <p className="truncate text-xs text-muted-foreground">
                       {row.kind === "page"
                         ? t("page")
-                        : `${getMimeLabel(row.doc.currentVersion.mimetype)} · ${formatFileSize(row.doc.currentVersion.size)}`}
+                        : `${getMimeLabel(row.doc.currentVersion.mimetype, row.doc.name)} · ${formatFileSize(row.doc.currentVersion.size)}`}
                       {" · "}
                       {updated(row)}
                     </p>
@@ -474,6 +480,7 @@ function ghostLabel(item: DragItem, pages: PageTreeNode[]): ReactNode {
       <>
         <DocumentIcon
           mimetype={item.doc.currentVersion.mimetype}
+          name={item.doc.name}
           className="size-4 shrink-0"
         />
         <span className="truncate">{item.doc.name}</span>

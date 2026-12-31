@@ -19,8 +19,18 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
+import {
+  TextFileDialog,
+  type ViewedVersion,
+} from "@/components/shared/documents/text-file-dialog"
 import { documentsApi } from "@/lib/documents/api"
-import { canPreview, fileTypeLabel } from "@/lib/documents/file-types"
+import {
+  canPreview,
+  documentType,
+  fileTypeLabel,
+  isTextType,
+} from "@/lib/documents/file-types"
+import type { DocumentVersionCreated } from "@/lib/documents/types"
 import { DocumentIcon, formatFileSize } from "@/lib/documents/utils"
 import { cn } from "@/lib/utils"
 import { useTranslations } from "next-intl"
@@ -28,9 +38,12 @@ import { useTranslations } from "next-intl"
 interface FilePreviewDialogProps {
   documentId: string
   versionId: string
+  versionNumber: number
   name: string
   mimetype: string
   size: number
+  /** A text file was edited and saved as a new version. */
+  onSaved?: (version: DocumentVersionCreated) => void
   onClose: () => void
 }
 
@@ -43,10 +56,35 @@ function viewFor(mimetype: string): View {
 
 /**
  * The in-app viewer for an attached file, opened from a file card in a body or from "Attached
- * files". PDF and raster images are shown (the API serves them `inline`); every other type,
- * HEIC and SVG included, offers the download.
+ * files". PDF and raster images are shown (the API serves them `inline`), text and code open in
+ * the text viewer; every other type, HEIC and SVG included, offers the download.
  */
-export function FilePreviewDialog({
+export function FilePreviewDialog(props: FilePreviewDialogProps) {
+  const { documentId, versionId, versionNumber, name, mimetype, size } = props
+  const [unreadable, setUnreadable] = useState<ViewedVersion | null>(null)
+  const type = documentType(name, mimetype)
+  if (type && isTextType(type) && !unreadable)
+    return (
+      <TextFileDialog
+        documentId={documentId}
+        version={{ id: versionId, version: versionNumber, size }}
+        name={name}
+        mimetype={mimetype}
+        onUnavailable={setUnreadable}
+        onSaved={props.onSaved}
+        onClose={props.onClose}
+      />
+    )
+  return (
+    <MediaDialog
+      {...props}
+      versionId={unreadable?.id ?? versionId}
+      size={unreadable?.size ?? size}
+    />
+  )
+}
+
+function MediaDialog({
   documentId,
   versionId,
   name,
@@ -60,7 +98,7 @@ export function FilePreviewDialog({
   const downloadUrl = documentsApi.downloadUrl(documentId, versionId)
   const previewUrl = documentsApi.previewUrl(documentId, versionId)
   const title = name || t("untitledFile")
-  const meta = [fileTypeLabel(mimetype), formatFileSize(size)]
+  const meta = [fileTypeLabel(mimetype, name), formatFileSize(size)]
     .filter(Boolean)
     .join(" · ")
 
@@ -107,7 +145,7 @@ export function FilePreviewDialog({
           <Empty className="border p-6">
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <DocumentIcon mimetype={mimetype} />
+                <DocumentIcon mimetype={mimetype} name={name} />
               </EmptyMedia>
               <EmptyTitle>
                 {failed ? t("previewUnavailable") : t("noPreview")}

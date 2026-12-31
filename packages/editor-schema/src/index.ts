@@ -35,11 +35,20 @@ export {
 export {
   MarkdownImportError,
   docToMarkdown,
+  markdownToBlocks,
   markdownToDoc,
   type MarkdownExport,
   type MarkdownImport,
 } from "./markdown";
 export {
+  MarkdownEditError,
+  appendMarkdown,
+  editMarkdown,
+  replaceSection,
+  type MarkdownEdit,
+} from "./markdown-edit";
+export {
+  CODE_TYPES,
   DOCUMENT_MAX_BYTES,
   FILE_TYPES,
   IMAGE_MAX_BYTES,
@@ -50,12 +59,16 @@ export {
   VIDEO_TYPES,
   acceptAttribute,
   canPreview,
+  cleanFileName,
   fileTypeByMime,
   fileTypeByName,
   isCandidateFile,
+  isTextType,
   matchesSignature,
   resolveFileType,
+  storedFileName,
   typesOfKind,
+  type FileGroup,
   type FileKind,
   type FileSignature,
   type FileType,

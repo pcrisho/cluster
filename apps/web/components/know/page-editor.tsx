@@ -70,7 +70,7 @@ export const PageEditor = memo(function PageEditor({
   const tBoard = useTranslations("know.whiteboard")
   const router = useRouter()
 
-  const { onImageUpload, onFileUpload } = useKnowUploads({
+  const { onImageUpload, onFileUpload, fileGroups } = useKnowUploads({
     kind: "page",
     id: pageId,
   })
@@ -136,6 +136,7 @@ export const PageEditor = memo(function PageEditor({
       editable={editable}
       onImageUpload={onImageUpload}
       onFileUpload={onFileUpload}
+      fileGroups={fileGroups}
       onCreatePage={handleCreatePage}
       commentHighlights={commentHighlights}
       activeCommentThreadId={activeCommentThreadId}

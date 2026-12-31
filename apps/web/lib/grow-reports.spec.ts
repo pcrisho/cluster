@@ -28,6 +28,8 @@ const user = (
     memberProfileEditing: true,
     isolated: false,
     knowCommentsEnabled: true,
+    agentsEnabled: false,
+    knowFileGroups: [],
   },
   modules: ["GROW"],
   capabilities: options.capabilities ?? [],

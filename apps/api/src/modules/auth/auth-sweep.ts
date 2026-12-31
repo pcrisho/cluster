@@ -7,7 +7,14 @@ export const DEFAULT_EVENTS_RETENTION_DAYS = 365;
 const UNCONFIRMED_LEARNER_DAYS = 7;
 
 export type SweepCounts = Record<
-  "sessions" | "challenges" | "links" | "throttle" | "events" | "learners",
+  | "agents"
+  | "oauthClients"
+  | "sessions"
+  | "challenges"
+  | "links"
+  | "throttle"
+  | "events"
+  | "learners",
   number
 >;
 
@@ -20,6 +27,8 @@ export async function sweepAuth(
   prisma: Pick<
     PrismaClient,
     | "authSession"
+    | "agentConnection"
+    | "oAuthClient"
     | "authChallenge"
     | "passwordLink"
     | "loginThrottle"
@@ -46,6 +55,18 @@ export async function sweepAuth(
   return {
     sessions: await run(prisma.authSession, {
       absoluteExpiresAt: { lt: now },
+    }),
+    // Kept a month after they end, so a recent one can still be traced in the audit log.
+    agents: await run(prisma.agentConnection, {
+      OR: [
+        { expiresAt: { lt: new Date(t - 30 * DAY_MS) } },
+        { revokedAt: { lt: new Date(t - 30 * DAY_MS) } },
+      ],
+    }),
+    // After the connections, which hold them: apps nobody connected, or not any more.
+    oauthClients: await run(prisma.oAuthClient, {
+      createdAt: { lt: new Date(t - 30 * DAY_MS) },
+      connections: { none: {} },
     }),
     challenges: await run(prisma.authChallenge, {
       OR: [{ expiresAt: { lt: now } }, { usedAt: { not: null } }],

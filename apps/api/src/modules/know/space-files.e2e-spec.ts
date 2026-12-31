@@ -167,7 +167,7 @@ describe("KNOW space files e2e", () => {
       expect(doc.name).toBe("Space doc.pdf");
       const [key] = await versionKeys(doc.id);
       expect(key).toBe(
-        `organizations/${manager.orgId}/documents/${doc.id}/v1.pdf`,
+        `organizations/${manager.orgId}/documents/${doc.id}/${doc.currentVersion.id}.pdf`,
       );
 
       const list = await http
@@ -203,7 +203,7 @@ describe("KNOW space files e2e", () => {
         .expect(201);
       expect(v2.body.data.version).toBe(2);
       expect(await versionKeys(doc.id)).toContain(
-        `organizations/${manager.orgId}/documents/${doc.id}/v2.pdf`,
+        `organizations/${manager.orgId}/documents/${doc.id}/${v2.body.data.id}.pdf`,
       );
       await http
         .post(

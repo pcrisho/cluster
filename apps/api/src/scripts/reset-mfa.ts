@@ -29,6 +29,10 @@ async function main() {
         where: { userId: user.id, revokedAt: null },
         data: { revokedAt: new Date(), revokeReason: "MFA_CHANGED" },
       }),
+      prisma.agentConnection.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
       prisma.authEvent.create({
         data: {
           type: "MFA_RESET",
@@ -38,7 +42,7 @@ async function main() {
       }),
     ]);
     console.log(
-      `2FA reset for ${email}; every session ended. A role that requires 2FA enrolls again at sign-in.`,
+      `2FA reset for ${email}; every session and AI agent ended. A role that requires 2FA enrolls again at sign-in.`,
     );
   } finally {
     await prisma.$disconnect();

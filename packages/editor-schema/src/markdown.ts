@@ -28,7 +28,7 @@ interface Mark {
   attrs?: Record<string, unknown>;
 }
 
-interface Node {
+export interface Node {
   type?: string;
   text?: string;
   attrs?: Record<string, unknown>;
@@ -88,12 +88,7 @@ interface Ctx {
  * Callers still run `assertValidDoc` on the result.
  */
 export function markdownToDoc(source: string): MarkdownImport {
-  const ctx: Ctx = {
-    tokens: getParser().parse(source, {}),
-    i: 0,
-    dropped: new Set(),
-  };
-  const content = blocks(ctx);
+  const { content, dropped } = markdownToBlocks(source);
 
   let title: string | null = null;
   const first = content[0];
@@ -106,7 +101,20 @@ export function markdownToDoc(source: string): MarkdownImport {
     content.length === 0
       ? (JSON.parse(JSON.stringify(EMPTY_DOC)) as Node)
       : { type: "doc", content };
-  return { title, doc, dropped: [...ctx.dropped] };
+  return { title, doc, dropped };
+}
+
+/** The blocks of some Markdown as written: a leading heading stays where it is. */
+export function markdownToBlocks(source: string): {
+  content: Node[];
+  dropped: string[];
+} {
+  const ctx: Ctx = {
+    tokens: getParser().parse(source, {}),
+    i: 0,
+    dropped: new Set(),
+  };
+  return { content: blocks(ctx), dropped: [...ctx.dropped] };
 }
 
 function blocks(ctx: Ctx, closeType?: string): Node[] {
@@ -409,7 +417,7 @@ function sameMarks(a: Mark[] = [], b: Mark[] = []): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function plainText(node: Node): string {
+export function plainText(node: Node): string {
   if (node.type === "text") return node.text ?? "";
   return (node.content ?? []).map(plainText).join("");
 }

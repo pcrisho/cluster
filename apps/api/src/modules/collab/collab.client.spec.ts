@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from "@nestjs/common"
+import { ConflictException, ServiceUnavailableException } from "@nestjs/common"
 import { CollabClient } from "./collab.client"
 import { CollabConfig } from "./collab.config"
 
@@ -47,6 +47,20 @@ describe("CollabClient", () => {
       fetchMock.mockResolvedValue(new Response("{}", { status: 404 }))
       await expect(call()).rejects.toBeInstanceOf(ServiceUnavailableException)
     }
+  })
+
+  it("replace sends what the author read, answers with what was written and tells a conflict apart", async () => {
+    const fields = { body: { type: "doc" }, title: "New" }
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true, fields }), { status: 200 }))
+    const edit = { userId: "u1", title: "New", expected: { body: { type: "doc" }, title: "Old" } }
+    await expect(client.replace("know.page:x", { type: "doc" }, edit)).resolves.toEqual(fields)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      documentName: "know.page:x",
+      body: { type: "doc" },
+      ...edit,
+    })
+    fetchMock.mockResolvedValue(new Response("{}", { status: 409 }))
+    await expect(client.replace("know.page:x", {}, edit)).rejects.toBeInstanceOf(ConflictException)
   })
 
   it("flush posts the document name to /control/flush", async () => {

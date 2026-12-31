@@ -3,10 +3,10 @@ import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { createHash, randomBytes } from "crypto";
 
-/** What a signed token is for: the bearer header, or the read-only file cookie. */
-export type TokenAudience = "access" | "file";
+/** What a signed token is for: the bearer header, the read-only file cookie, or an AI agent's MCP calls. */
+export type TokenAudience = "access" | "file" | "mcp";
 
-/** The claims every session token carries: whose it is and which session it belongs to. */
+/** The claims every session token carries: whose it is and which session (or agent connection) it belongs to. */
 export interface SessionClaims {
   sub: string;
   sid: string;

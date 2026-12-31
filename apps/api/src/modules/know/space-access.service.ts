@@ -26,6 +26,10 @@ type AncestorRow = {
   depth: number;
 };
 
+/** An agent's connection may be limited to some spaces; the rest look missing, for an ADMIN's too. */
+const reaches = (user: AuthenticatedUser, spaceId: string) =>
+  user.agent?.spaceIds?.includes(spaceId) ?? true;
+
 /** The one place that decides who can see and change what in KNOW. Unreadable spaces and pages look missing (404). */
 @Injectable()
 export class SpaceAccessService {
@@ -39,6 +43,7 @@ export class SpaceAccessService {
     user: AuthenticatedUser,
     spaceId: string,
   ): Promise<AccessRole | null> {
+    if (!reaches(user, spaceId)) return null;
     const space = await this.prisma.space.findFirst({
       where: { id: spaceId, organizationId: user.orgId },
       select: { restricted: true },
@@ -151,6 +156,21 @@ export class SpaceAccessService {
       );
   }
 
+  /** Whether `requireOwner(user, owner, "WRITE")` lets them through, for what the web offers. */
+  async canWriteOwner(
+    user: AuthenticatedUser,
+    owner: MediaOwner,
+  ): Promise<boolean> {
+    try {
+      await this.requireOwner(user, owner, "WRITE");
+      return true;
+    } catch (err) {
+      if (err instanceof ForbiddenException || err instanceof NotFoundException)
+        return false;
+      throw err;
+    }
+  }
+
   /** The full row of a page the user may edit. */
   async requireEditablePage(user: AuthenticatedUser, pageId: string) {
     await this.requirePage(user, pageId, "EDIT");
@@ -221,6 +241,13 @@ export class SpaceAccessService {
    * so lists can be filtered and annotated with `myRole` in one go.
    */
   async rolesInOrg(user: AuthenticatedUser): Promise<Map<string, AccessRole>> {
+    const roles = await this.personRolesInOrg(user);
+    return new Map([...roles].filter(([id]) => reaches(user, id)));
+  }
+
+  private async personRolesInOrg(
+    user: AuthenticatedUser,
+  ): Promise<Map<string, AccessRole>> {
     if (user.role === UserRole.ADMIN) {
       const all = await this.prisma.space.findMany({
         where: { organizationId: user.orgId },
@@ -260,7 +287,10 @@ export class SpaceAccessService {
     const inOrg: Prisma.PageWhereInput = {
       space: { organizationId: user.orgId },
     };
-    if (user.role === UserRole.ADMIN) return inOrg;
+    if (user.role === UserRole.ADMIN)
+      return user.agent?.spaceIds
+        ? { AND: [inOrg, { spaceId: { in: user.agent.spaceIds } }] }
+        : inOrg;
 
     const roles = await this.rolesInOrg(user);
     if (roles.size === 0) return { id: { in: [] } };

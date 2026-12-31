@@ -43,7 +43,7 @@ describe("KNOW markdown import and export e2e", () => {
         { type: "text", text: "team", marks: [{ type: "bold" }] },
       ])
       const versions = await http.get(api(`/pages/${res.body.data.id}/versions`)).set(manager.auth).expect(200)
-      expect(versions.body.data).toHaveLength(1)
+      expect(versions.body.data).toEqual([]) // a draft keeps its first copy when it is published
     })
 
     it("falls back to the given title and reports what it dropped", async () => {

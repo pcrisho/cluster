@@ -16,6 +16,14 @@ export type RevokeReason =
   | "MANUAL"
   | "OTHERS_CLOSED";
 
+/** What ends a person's AI agents too: whoever held the old credentials may have connected one. */
+const ENDS_AGENTS: RevokeReason[] = [
+  "PASSWORD_CHANGED",
+  "PASSWORD_RESET",
+  "DEACTIVATED",
+  "EMAIL_CHANGED",
+];
+
 /** What a refresh needs to know about the session it kept alive. */
 export interface SessionRef {
   id: string;
@@ -236,6 +244,12 @@ export class SessionService {
       where: { userId, revokedAt: null, ...(keep && { id: { not: keep } }) },
       data: { revokedAt: new Date(), revokeReason: reason },
     });
+    // An ADMIN resetting someone's 2FA keeps no session; a person changing their own keeps theirs, and their agents.
+    if (ENDS_AGENTS.includes(reason) || (reason === "MFA_CHANGED" && !keep))
+      await this.prisma.agentConnection.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
     if (count > 0) await this.revoked({ userId, except: keep });
     return count;
   }

@@ -5,6 +5,7 @@ import { Test } from "@nestjs/testing";
 import type { UserRole } from "@prisma/client";
 import { AppModule } from "./app.module";
 import { configureBodyParsers } from "./common/body-parsers";
+import { configureGlobalPrefix } from "./common/global-prefix";
 import { SystemPrismaService } from "./prisma/system-prisma.service";
 import { AuthTokens } from "./modules/auth/auth-tokens";
 import { SessionService } from "./modules/auth/session.service";
@@ -53,7 +54,7 @@ export async function createTestApp(): Promise<INestApplication> {
     ],
   }).compile();
   const app = moduleRef.createNestApplication({ bodyParser: false });
-  app.setGlobalPrefix("api/v1");
+  configureGlobalPrefix(app);
   configureBodyParsers(app);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   await app.init();

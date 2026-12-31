@@ -60,6 +60,7 @@ import { useSpace } from "@/components/know/space/space-context"
 import { PageStatusControl } from "@/components/know/page/page-status-control"
 import { PageDetailsPopover } from "@/components/know/page/page-details-popover"
 import { PageVersionsSheet } from "@/components/know/page/page-versions-sheet"
+import { VersionLabelDialog } from "@/components/know/page/version-label-dialog"
 import { SyncStatus } from "@/components/shared/collab/sync-status"
 import { PresenceAvatars } from "@/components/shared/collab/presence-avatars"
 import { useTranslations } from "next-intl"
@@ -127,6 +128,10 @@ export function PageToolbar({
   const tComments = useTranslations("know.comments")
   const router = useRouter()
   const [versionsOpen, setVersionsOpen] = useState(false)
+  const [savingVersion, setSavingVersion] = useState(false)
+  const [versionLabels, setVersionLabels] = useState<(string | null)[] | null>(
+    null
+  )
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
@@ -155,18 +160,22 @@ export function PageToolbar({
     onToggleEdit()
   }
 
-  const saveVersion = async () => {
-    try {
-      await knowApi.createPageVersion(page.id)
-      toast.success(t("versionSaved"))
-      onChanged()
-    } catch (err) {
-      toast.error(
-        err instanceof ApiError && err.status === 503
-          ? getErrorMessage(err)
-          : t("versionFailed")
-      )
-    }
+  const openSaveVersion = () => {
+    setVersionLabels(null)
+    setSavingVersion(true)
+    // Only for the suggested names: without them the person still writes one.
+    knowApi
+      .getPageVersions(page.id)
+      .then((res) => setVersionLabels(res.data.map((v) => v.label)))
+      .catch(() => {})
+  }
+
+  const saveVersion = async (label: string | null) => {
+    if (!label) return
+    await knowApi.createPageVersion(page.id, label)
+    setSavingVersion(false)
+    toast.success(t("versionSaved", { version: label }))
+    onChanged()
   }
 
   const exportMarkdown = async () => {
@@ -317,7 +326,7 @@ export function PageToolbar({
             )}
             {(canEdit || (space && canManage)) && <DropdownMenuSeparator />}
             {canEdit && !isWhiteboard && (
-              <DropdownMenuItem onSelect={() => void saveVersion()}>
+              <DropdownMenuItem onSelect={openSaveVersion}>
                 <SaveIcon />
                 <span className="line-clamp-2">{t("saveVersion")}</span>
               </DropdownMenuItem>
@@ -403,6 +412,15 @@ export function PageToolbar({
           open={versionsOpen}
           onOpenChange={setVersionsOpen}
           onRestored={onChanged}
+        />
+      )}
+      {savingVersion && (
+        <VersionLabelDialog
+          title={t("saveVersion")}
+          description={t("saveVersionBody")}
+          labels={versionLabels}
+          onClose={() => setSavingVersion(false)}
+          onSubmit={saveVersion}
         />
       )}
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>

@@ -1,4 +1,11 @@
-import { bodyUploadKind, catalogType, uploadProblemCode } from "./file-types"
+import {
+  acceptAttribute,
+  bodyUploadKind,
+  catalogType,
+  documentType,
+  fileTypeLabel,
+  uploadProblemCode,
+} from "./file-types"
 
 const MB = 1024 * 1024
 const file = (name: string, type: string, size = 1000) => ({
@@ -8,13 +15,16 @@ const file = (name: string, type: string, size = 1000) => ({
 })
 
 describe("catalogType", () => {
-  it("prefers the declared type", () => {
-    expect(catalogType(file("photo.png", "image/jpeg"))?.mime).toBe(
-      "image/jpeg"
-    )
+  it("goes by the extension, whatever the browser declares", () => {
+    expect(catalogType(file("photo.png", "image/jpeg"))?.mime).toBe("image/png")
+    expect(catalogType(file("evil.html", "text/plain"))).toBeNull()
   })
 
-  it("falls back to the extension when the browser sends no type", () => {
+  it("goes by the declared type when the name has no extension", () => {
+    expect(catalogType(file("image", "image/png"))?.mime).toBe("image/png")
+  })
+
+  it("needs no declared type", () => {
     expect(catalogType(file("report.pbix", ""))?.mime).toBe(
       "application/vnd.ms-powerbi"
     )
@@ -119,5 +129,48 @@ describe("uploadProblemCode for lesson videos", () => {
     expect(uploadProblemCode("document", file("intro.mp4", "video/mp4"))).toBe(
       "FILE_TYPE_UNSUPPORTED"
     )
+  })
+})
+
+describe("code files", () => {
+  const python = file("a.py", "text/x-python")
+
+  it("are refused while their group is off", () => {
+    expect(uploadProblemCode("attachment", python, [])).toBe(
+      "FILE_TYPE_DISABLED"
+    )
+    expect(uploadProblemCode("attachment", python, ["scripts"])).toBe(
+      "FILE_TYPE_DISABLED"
+    )
+    expect(uploadProblemCode("attachment", python, ["code"])).toBeNull()
+  })
+
+  it("an unknown extension stays refused with every group on", () => {
+    expect(
+      uploadProblemCode("attachment", file("a.exe", "text/plain"), [
+        "code",
+        "scripts",
+      ])
+    ).toBe("FILE_TYPE_UNSUPPORTED")
+  })
+
+  it("the file picker offers only the groups that are on", () => {
+    const offered = acceptAttribute("attachment", ["code"]).split(",")
+    expect(offered).toContain(".py")
+    expect(offered).toContain(".pdf")
+    expect(offered).not.toContain(".js")
+    expect(acceptAttribute("attachment", []).split(",")).not.toContain(".py")
+  })
+
+  it("are told apart by name, as long as it agrees with what is stored", () => {
+    expect(documentType("a.py", "text/plain")?.group).toBe("code")
+    expect(documentType("a.txt", "text/plain")?.group).toBeUndefined()
+    expect(documentType("a.py", "application/pdf")?.mime).toBe(
+      "application/pdf"
+    )
+  })
+
+  it("are labelled with their extension", () => {
+    expect(fileTypeLabel("text/plain", "consulta.SQL")).toBe("SQL")
   })
 })

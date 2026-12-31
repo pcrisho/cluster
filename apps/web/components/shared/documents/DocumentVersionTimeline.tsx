@@ -15,6 +15,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { documentsApi } from "@/lib/documents/api"
 import { acceptAttribute, uploadProblem } from "@/lib/documents/file-types"
+import { useFileGroups } from "@/lib/documents/use-file-groups"
 import type { DocumentVersion } from "@/lib/documents/types"
 import {
   DocumentIcon,
@@ -27,6 +28,8 @@ import { useTranslations } from "next-intl"
 
 interface DocumentVersionTimelineProps {
   documentId: string
+  /** The file's name: tells a code file from plain text. */
+  name: string
   isEditor: boolean
   onClose: () => void
   onRestored: () => void
@@ -40,6 +43,7 @@ interface DocumentVersionTimelineProps {
  */
 export function DocumentVersionTimeline({
   documentId,
+  name,
   isEditor,
   onClose,
   onRestored,
@@ -47,6 +51,7 @@ export function DocumentVersionTimeline({
   const tc = useTranslations("common")
   const t = useTranslations("documents")
   const dates = useDates()
+  const groups = useFileGroups()
   const [versions, setVersions] = useState<DocumentVersion[] | null>(null)
   const [busyVersionId, setBusyVersionId] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -90,7 +95,7 @@ export function DocumentVersionTimeline({
   }
 
   const handleUploadVersion = async (file: File) => {
-    const problem = uploadProblem("document", file)
+    const problem = uploadProblem("attachment", file, groups)
     if (problem) {
       toast.error(problem)
       return
@@ -150,7 +155,11 @@ export function DocumentVersionTimeline({
                   className="flex items-center gap-3 rounded-md border bg-card p-3"
                 >
                   <div className="flex size-10 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                    <DocumentIcon mimetype={v.mimetype} className="h-5 w-5" />
+                    <DocumentIcon
+                      mimetype={v.mimetype}
+                      name={name}
+                      className="h-5 w-5"
+                    />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="flex items-center gap-2 font-medium">
@@ -162,7 +171,8 @@ export function DocumentVersionTimeline({
                       ) : null}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {formatFileSize(v.size)} · {getMimeLabel(v.mimetype)} ·{" "}
+                      {formatFileSize(v.size)} ·{" "}
+                      {getMimeLabel(v.mimetype, name)} ·{" "}
                       {v.author
                         ? `${v.author.firstName} ${v.author.lastName}`
                         : "—"}
@@ -216,7 +226,7 @@ export function DocumentVersionTimeline({
             <input
               ref={fileInputRef}
               type="file"
-              accept={acceptAttribute("document")}
+              accept={acceptAttribute("attachment", groups)}
               hidden
               onChange={(e) => {
                 const file = e.target.files?.[0]

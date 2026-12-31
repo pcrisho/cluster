@@ -51,8 +51,13 @@ export const es: Messages = {
       what: "Un administrador de tu organización cambió el correo con el que inicias sesión en Cluster y cerró todas tus sesiones. Si no lo esperabas, contacta a tu administrador.",
     },
     accessLinkCreated: {
-      subject: "Un administrador creó un enlace para restablecer tu contraseña de Cluster",
+      subject:
+        "Un administrador creó un enlace para restablecer tu contraseña de Cluster",
       what: "Un administrador de tu organización creó un enlace para restablecer la contraseña de tu cuenta de Cluster. Si no lo esperabas, contacta a tu administrador.",
+    },
+    agentConnected: {
+      subject: "Se conectó un agente de IA a tu cuenta de Cluster",
+      what: "Un agente de IA ya puede usar Cluster en tu nombre, con tus permisos como máximo. Puedes verlo y revocarlo en Configuración → Agentes.",
     },
     mfaEnabled: {
       subject: "Activaste la verificación en dos pasos en Cluster",
@@ -94,24 +99,37 @@ export const es: Messages = {
     columnHeader: "Columna",
     ruleHeader: "Qué va en ella",
     columns: {
-      node_1: "Nodo principal (cliente o empresa). Obligatorio mientras la organización aísla sus nodos principales.",
-      areas: "Un área debajo del nivel anterior, un nivel por columna. La persona va al último nivel lleno. No dejes huecos.",
-      node_1_code: "Código del nodo principal. Si lo pones, el nodo se busca por su código y nunca se renombra.",
-      first_name: "Obligatorio para personas nuevas. Vacío conserva el nombre actual.",
-      last_name: "Obligatorio para personas nuevas. Vacío conserva los apellidos actuales.",
-      email: "Obligatorio. Identifica a la persona: una dirección nueva crea un miembro y un miembro existente se actualiza.",
+      node_1:
+        "Nodo principal (cliente o empresa). Obligatorio mientras la organización aísla sus nodos principales.",
+      areas:
+        "Un área debajo del nivel anterior, un nivel por columna. La persona va al último nivel lleno. No dejes huecos.",
+      node_1_code:
+        "Código del nodo principal. Si lo pones, el nodo se busca por su código y nunca se renombra.",
+      first_name:
+        "Obligatorio para personas nuevas. Vacío conserva el nombre actual.",
+      last_name:
+        "Obligatorio para personas nuevas. Vacío conserva los apellidos actuales.",
+      email:
+        "Obligatorio. Identifica a la persona: una dirección nueva crea un miembro y un miembro existente se actualiza.",
       employee_code: "Código de empleado, único en la organización.",
-      position: "Nombre de un puesto existente. Los puestos no se crean desde el archivo.",
-      is_node_manager: "sí hace a la persona responsable de su área, no lo quita, vacío lo conserva.",
+      position:
+        "Nombre de un puesto existente. Los puestos no se crean desde el archivo.",
+      is_node_manager:
+        "sí hace a la persona responsable de su área, no lo quita, vacío lo conserva.",
       entry_date: "Fecha de ingreso como AAAA-MM-DD o una celda de fecha.",
-      can_create_spaces: "sí permite crear espacios de KNOW, no lo quita, vacío lo conserva.",
-      can_delete_spaces: "sí permite eliminar espacios de KNOW, no lo quita, vacío lo conserva.",
+      can_create_spaces:
+        "sí permite crear espacios de KNOW, no lo quita, vacío lo conserva.",
+      can_delete_spaces:
+        "sí permite eliminar espacios de KNOW, no lo quita, vacío lo conserva.",
     },
     notes: {
       title: "Cómo funciona",
-      format: "Solo se lee la primera hoja, hasta 2000 filas. Deja la fila de encabezados como está.",
-      preview: "Revisa primero la vista previa: no se escribe nada hasta que apliques, y un solo error detiene toda la importación.",
-      roles: "Todas las personas creadas son colaboradoras. Los roles y el permiso de gestionar cursos nunca se cambian desde este archivo.",
+      format:
+        "Solo se lee la primera hoja, hasta 2000 filas. Deja la fila de encabezados como está.",
+      preview:
+        "Revisa primero la vista previa: no se escribe nada hasta que apliques, y un solo error detiene toda la importación.",
+      roles:
+        "Todas las personas creadas son colaboradoras. Los roles y el permiso de gestionar cursos nunca se cambian desde este archivo.",
       keep: "Las personas que no están en el archivo no se desactivan. Una celda vacía conserva el valor actual.",
       flags: "Las columnas de sí/no aceptan sí, si, no, true, false, 1 y 0.",
     },

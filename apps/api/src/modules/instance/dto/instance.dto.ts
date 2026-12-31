@@ -70,6 +70,21 @@ export class UpdateInstanceSettingsDto {
   @IsBoolean()
   knowCommentsAllowed?: boolean;
 
+  /** Master switch of AI agents (docs/specs/mcp/know-agents). */
+  @IsOptional()
+  @IsBoolean()
+  agentsAllowed?: boolean;
+
+  /** KNOW accepts code and configuration files (docs/specs/know/code-files). */
+  @IsOptional()
+  @IsBoolean()
+  knowCodeFilesAllowed?: boolean;
+
+  /** KNOW accepts scripts and web files, which can run on the computer of whoever downloads them. */
+  @IsOptional()
+  @IsBoolean()
+  knowScriptFilesAllowed?: boolean;
+
   /** Master switch of public courses (docs/specs/grow/public-courses). */
   @IsOptional()
   @IsBoolean()

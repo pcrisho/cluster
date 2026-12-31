@@ -166,6 +166,8 @@ export interface PageVersionSummary {
   authorId: string
   createdAt: string
   version: number
+  /** The name a person gave it; null for a copy Cluster kept on its own. */
+  label: string | null
   author: { id: string; firstName: string; lastName: string }
 }
 
@@ -392,8 +394,16 @@ export const knowApi = {
     >(`/know/pages/${id}/export`),
 
   // Versions
-  createPageVersion: (pageId: string) =>
-    api.post<ApiResponse<PageVersion>>(`/know/pages/${pageId}/versions`, {}),
+  createPageVersion: (pageId: string, label: string) =>
+    api.post<ApiResponse<PageVersion>>(`/know/pages/${pageId}/versions`, {
+      label,
+    }),
+
+  labelPageVersion: (pageId: string, versionId: string, label: string | null) =>
+    api.patch<ApiResponse<Omit<PageVersionSummary, "author">>>(
+      `/know/pages/${pageId}/versions/${versionId}`,
+      { label }
+    ),
 
   getPageVersions: (pageId: string) =>
     api.get<ApiResponse<PageVersionSummary[]>>(

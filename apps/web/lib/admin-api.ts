@@ -105,6 +105,10 @@ export interface Organization {
   knowCommentsAllowed: boolean
   /** Organization-level switch for KNOW comments. */
   knowCommentsEnabled: boolean
+  /** The instance allows AI agents (docs/specs/mcp/know-agents). */
+  agentsAllowed: boolean
+  /** The organization lets its members connect them. */
+  agentsEnabled: boolean
   /** Main-node isolation: the instance allows it, whether the organization turned it on, and active people with no main node. */
   isolation: { allowed: boolean; enabled: boolean; peopleWithoutNode: number }
   /** The instance allows public courses (docs/specs/grow/public-courses). */
@@ -159,6 +163,8 @@ export interface ActivityEntry {
   entityType: string
   entityId: string
   createdAt: string
+  /** The AI agent that did it for the person, if any. */
+  agentName: string | null
   actor: {
     id: string
     firstName: string
@@ -239,6 +245,12 @@ export interface InstanceSettings extends Omit<PublicInstance, "theme">, Seeds {
   nodeIsolationAllowed: boolean
   /** Organizations may enable inline and page-level comments in KNOW. */
   knowCommentsAllowed: boolean
+  /** Organizations may let their members connect AI agents (docs/specs/mcp/know-agents). */
+  agentsAllowed: boolean
+  /** KNOW accepts code and configuration files (docs/specs/know/code-files). */
+  knowCodeFilesAllowed: boolean
+  /** KNOW accepts scripts and web files. */
+  knowScriptFilesAllowed: boolean
   /** Refuse new passwords found in Have I Been Pwned. */
   passwordBreachCheck: boolean
   /** Master switch of public courses. */
@@ -277,6 +289,7 @@ export const adminApi = {
         | "requireAdminMfa"
         | "memberProfileEditing"
         | "knowCommentsEnabled"
+        | "agentsEnabled"
         | "publicCoursesEnabled"
         | "externalSignupPaused"
       >

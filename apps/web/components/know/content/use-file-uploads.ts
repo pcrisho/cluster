@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl"
 import { getErrorMessage } from "@/lib/api"
 import { documentsApi, type DocumentOwner } from "@/lib/documents/api"
 import { uploadProblem } from "@/lib/documents/file-types"
+import { useFileGroups } from "@/lib/documents/use-file-groups"
 import {
   UPLOAD_BATCH_MAX,
   runUploads,
@@ -22,6 +23,7 @@ export function useFileUploads(owner: DocumentOwner, onUploaded: () => void) {
   const [entries, setEntries] = useState<UploadEntry[]>([])
   const files = useRef(new Map<string, File>())
   const { kind, id } = owner
+  const groups = useFileGroups()
 
   const patch = useCallback(
     (entryId: string, change: Partial<UploadEntry>) =>
@@ -63,7 +65,7 @@ export function useFileUploads(owner: DocumentOwner, onUploaded: () => void) {
         .map((file) => {
           const entryId = crypto.randomUUID()
           files.current.set(entryId, file)
-          const problem = uploadProblem("document", file)
+          const problem = uploadProblem("attachment", file, groups)
           return problem
             ? {
                 id: entryId,
@@ -81,19 +83,19 @@ export function useFileUploads(owner: DocumentOwner, onUploaded: () => void) {
       ])
       void run(added.filter((e) => e.status === "queued").map((e) => e.id))
     },
-    [run, t]
+    [run, t, groups]
   )
 
   const retry = useCallback(
     (entryId: string) => {
       const file = files.current.get(entryId)
       if (!file) return
-      const problem = uploadProblem("document", file)
+      const problem = uploadProblem("attachment", file, groups)
       if (problem) return
       patch(entryId, { status: "queued", error: undefined })
       void run([entryId])
     },
-    [patch, run]
+    [patch, run, groups]
   )
 
   const clear = useCallback(() => {

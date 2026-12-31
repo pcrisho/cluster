@@ -15,6 +15,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
 import { configureBodyParsers } from "./common/body-parsers";
+import { configureGlobalPrefix } from "./common/global-prefix";
 import { requestDeadline } from "./common/request-deadline";
 import { isLessonVideoUpload } from "./modules/grow/course-files.controller";
 import { checkStartupConfig } from "./common/startup-config";
@@ -65,7 +66,7 @@ async function bootstrap() {
     }),
   );
 
-  app.setGlobalPrefix("api/v1");
+  configureGlobalPrefix(app);
   app.use(requestDeadline(5 * 60 * 1000, isLessonVideoUpload));
   configureBodyParsers(app);
   app.enableCors({

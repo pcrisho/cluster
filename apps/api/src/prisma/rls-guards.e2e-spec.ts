@@ -45,12 +45,15 @@ describe("row-level security guards on the schema", () => {
   /** Tables the app role must not touch at all: migrations and authentication state (docs/specs/auth/hardening). */
   const NO_APP_ACCESS = [
     "_prisma_migrations",
+    "agent_connections",
     "auth_challenges",
     "auth_events",
     "auth_sessions",
     "learner_accounts",
     "login_throttle",
     "mfa_recovery_codes",
+    "oauth_clients",
+    "oauth_codes",
     "password_links",
     "user_mfa",
   ];

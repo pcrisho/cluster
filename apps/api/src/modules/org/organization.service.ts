@@ -72,6 +72,7 @@ const ORG_SELECT = {
   requireAdminMfa: true,
   memberProfileEditing: true,
   knowCommentsEnabled: true,
+  agentsEnabled: true,
   publicCoursesEnabled: true,
   externalSignupPaused: true,
 } as const;
@@ -135,6 +136,7 @@ export class OrganizationService {
       memberCount,
       availableModules: settings.availableModules,
       knowCommentsAllowed: settings.knowCommentsAllowed,
+      agentsAllowed: settings.agentsAllowed,
       publicCoursesAllowed: settings.publicCoursesAllowed,
       isolation: {
         allowed: settings.nodeIsolationAllowed,
@@ -170,6 +172,12 @@ export class OrganizationService {
         message: "The instance does not allow comments in KNOW",
       });
     }
+    if (dto.agentsEnabled === true && !settings.agentsAllowed) {
+      throw new ForbiddenException({
+        code: "AGENTS_NOT_ALLOWED",
+        message: "The instance does not allow AI agents",
+      });
+    }
     if (dto.publicCoursesEnabled === true && !settings.publicCoursesAllowed) {
       throw new ForbiddenException({
         code: "PUBLIC_COURSES_NOT_ALLOWED",
@@ -194,6 +202,7 @@ export class OrganizationService {
         memberProfileEditing: true,
         isolateRootNodes: true,
         knowCommentsEnabled: true,
+        agentsEnabled: true,
         publicCoursesEnabled: true,
         externalSignupPaused: true,
       },
@@ -252,7 +261,14 @@ export class OrganizationService {
         ? { knowCommentsEnabled: dto.knowCommentsEnabled }
         : {},
     );
+    const agents = diff(
+      { agentsEnabled: before.agentsEnabled },
+      dto.agentsEnabled !== undefined
+        ? { agentsEnabled: dto.agentsEnabled }
+        : {},
+    );
     if (
+      Object.keys(agents.newValues).length > 0 ||
       Object.keys(newValues).length > 0 ||
       Object.keys(isolation.newValues).length > 0 ||
       Object.keys(knowComments.newValues).length > 0
@@ -268,6 +284,9 @@ export class OrganizationService {
               }),
               ...(dto.knowCommentsEnabled !== undefined && {
                 knowCommentsEnabled: dto.knowCommentsEnabled,
+              }),
+              ...(dto.agentsEnabled !== undefined && {
+                agentsEnabled: dto.agentsEnabled,
               }),
             },
           });
@@ -293,6 +312,18 @@ export class OrganizationService {
               entityId: orgId,
               oldValues: isolation.oldValues,
               newValues: isolation.newValues,
+              ipAddress: actor.ipAddress,
+              userAgent: actor.userAgent,
+            });
+          }
+          if (Object.keys(agents.newValues).length > 0) {
+            await audit(tx, {
+              action: "Organization.SET_AGENTS",
+              actorId: actor.userId,
+              organizationId: orgId,
+              entityType: "Organization",
+              entityId: orgId,
+              ...agents,
               ipAddress: actor.ipAddress,
               userAgent: actor.userAgent,
             });
@@ -404,6 +435,7 @@ export class OrganizationService {
         oldValues: true,
         newValues: true,
         createdAt: true,
+        agentName: true,
         actor: {
           select: {
             id: true,

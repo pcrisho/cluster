@@ -1,5 +1,25 @@
 import type { Document, DocumentVersion } from "@prisma/client";
+import {
+  fileTypeByMime,
+  fileTypeByName,
+  type FileType,
+} from "@cluster/editor-schema";
 import { buildDocumentDownloadUrl } from "./document.constants";
+
+/**
+ * The catalog type of a document: by its name, which tells code files apart (all are stored as plain
+ * text), as long as that agrees with what is stored.
+ */
+export function documentType(doc: {
+  name: string;
+  currentVersion: { mimetype: string } | null;
+}): FileType | null {
+  const mimetype = doc.currentVersion?.mimetype ?? "";
+  const byName = fileTypeByName(doc.name, "attachment");
+  return byName?.mime === mimetype
+    ? byName
+    : fileTypeByMime(mimetype, "attachment");
+}
 
 /** A document as the web sees it: its owner (a page or a space) and its current version. */
 export function toDocumentDto(doc: Document, current: DocumentVersion | null) {

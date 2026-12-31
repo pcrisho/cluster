@@ -210,7 +210,10 @@ export function GlobalCommandMenu() {
                           value={`file-${file.id}`}
                           onSelect={() => handleSelectFile(file)}
                         >
-                          <DocumentIcon mimetype={file.mimetype} />
+                          <DocumentIcon
+                            mimetype={file.mimetype}
+                            name={file.name}
+                          />
                           <span className="truncate">{file.name}</span>
                           <span className="ml-auto flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                             <span className="truncate">

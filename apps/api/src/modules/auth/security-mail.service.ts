@@ -16,7 +16,8 @@ export type SecurityNotice =
   | "mfaDisabled"
   | "mfaChanged"
   | "recoveryCodeUsed"
-  | "accessLinkCreated";
+  | "accessLinkCreated"
+  | "agentConnected";
 
 /**
  * Tells a person their credentials changed (docs/specs/auth/hardening R-31): what, when (in their

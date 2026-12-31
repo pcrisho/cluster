@@ -9,14 +9,17 @@ export function documentFolder(orgId: string, documentId: string): string {
   return `${orgKeyPrefix(orgId)}documents/${documentId}/`;
 }
 
-/** Storage key of a document version: organizations/{orgId}/documents/{documentId}/v{n}.{ext} */
+/**
+ * Storage key of a document version: organizations/{orgId}/documents/{documentId}/{versionId}.{ext}.
+ * Named by the version's id, not its number: two uploads at once must never write the same object.
+ */
 export function buildDocumentKey(
   orgId: string,
   documentId: string,
-  version: number,
+  versionId: string,
   extension: string,
 ): string {
-  return `${documentFolder(orgId, documentId)}v${version}.${extension}`;
+  return `${documentFolder(orgId, documentId)}${versionId}.${extension}`;
 }
 
 /**
@@ -32,12 +35,7 @@ export function relocatedDocumentKey(row: {
   if (row.key.startsWith(documentFolder(row.organizationId, row.documentId)))
     return null;
   const extension = row.key.slice(row.key.lastIndexOf(".") + 1);
-  return buildDocumentKey(
-    row.organizationId,
-    row.documentId,
-    row.version,
-    extension,
-  );
+  return `${documentFolder(row.organizationId, row.documentId)}v${row.version}.${extension}`;
 }
 
 /**

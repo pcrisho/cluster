@@ -19,6 +19,7 @@ import { OrgModule } from "./modules/org/org.module";
 import { NotificationModule } from "./modules/notification/notification.module";
 import { InstanceModule } from "./modules/instance/instance.module";
 import { StorageModule } from "./modules/storage/storage.module";
+import { AgentsModule } from "./modules/agents/agents.module";
 import { CollabModule } from "./modules/collab/collab.module";
 import { HealthController } from "./health.controller";
 
@@ -45,6 +46,7 @@ import { HealthController } from "./health.controller";
     StorageModule,
     CollabModule,
     AuthModule,
+    AgentsModule,
     OrgModule,
     ConnectModule,
     DocumentsModule,

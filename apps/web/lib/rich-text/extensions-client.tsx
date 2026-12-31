@@ -30,6 +30,7 @@ import {
   acceptAttribute,
   bodyUploadKind,
   uploadProblem,
+  type FileGroup,
 } from "@/lib/documents/file-types"
 import { SlashCommand } from "@/components/shared/rich-text-editor/SlashMenu"
 import type { VideoUploadHandler } from "@/lib/rich-text/slash-items"
@@ -64,6 +65,8 @@ export interface GetClientEditorExtensionsOptions {
    * document data so the editor can insert a `fileCard` node.
    */
   onFileUpload?: (file: File) => Promise<FileCardAttrs>
+  /** The code file groups that upload accepts besides documents. */
+  fileGroups?: readonly FileGroup[]
   /**
    * Hook called when the user invokes the page-create slash
    * command or `[[Title]]`. The host component is expected to
@@ -112,6 +115,7 @@ export function getClientEditorExtensions(
     }),
     SlashCommand.configure({
       onFileUpload: opts.onFileUpload,
+      fileGroups: opts.fileGroups,
       onImageUpload: opts.onImageUpload,
       canCreatePage: pm.enabled && !!opts.onCreatePage,
       pageMentions: pm.enabled,
@@ -209,7 +213,9 @@ function schemaWithViews(
         return [ImageUpload.configure({ onUpload: opts.onImageUpload })]
       case "fileCard":
         return [
-          opts.onFileUpload ? fileCardWithUpload(opts.onFileUpload) : FileCard,
+          opts.onFileUpload
+            ? fileCardWithUpload(opts.onFileUpload, opts.fileGroups)
+            : FileCard,
         ]
       case "embed":
         return [EmbedWithView]
@@ -241,7 +247,10 @@ function isAttachment(file: File): boolean {
  * `fileCard` with the upload triggers: `/file` followed by a space,
  * pasted files and dropped files.
  */
-function fileCardWithUpload(onUpload: (file: File) => Promise<FileCardAttrs>) {
+function fileCardWithUpload(
+  onUpload: (file: File) => Promise<FileCardAttrs>,
+  groups?: readonly FileGroup[]
+) {
   return FileCard.extend({
     addProseMirrorPlugins() {
       return [
@@ -274,13 +283,13 @@ function fileCardWithUpload(onUpload: (file: File) => Promise<FileCardAttrs>) {
               // Programmatically open a file picker
               const input = document.createElement("input")
               input.type = "file"
-              input.accept = acceptAttribute("document")
+              input.accept = acceptAttribute("attachment", groups)
               input.style.display = "none"
               document.body.appendChild(input)
               input.addEventListener("change", () => {
                 const file = input.files?.[0]
                 if (file) {
-                  void uploadFileCard(view, file, onUpload, triggerFrom)
+                  void uploadFileCard(view, file, onUpload, groups, triggerFrom)
                 }
                 document.body.removeChild(input)
               })
@@ -296,7 +305,7 @@ function fileCardWithUpload(onUpload: (file: File) => Promise<FileCardAttrs>) {
               const file = Array.from(files).find(isAttachment)
               if (!file) return false
               event.preventDefault()
-              void uploadFileCard(view, file, onUpload)
+              void uploadFileCard(view, file, onUpload, groups)
               return true
             },
             handleDrop: (view: EditorView, event: DragEvent) => {
@@ -309,7 +318,7 @@ function fileCardWithUpload(onUpload: (file: File) => Promise<FileCardAttrs>) {
                 left: event.clientX,
                 top: event.clientY,
               }
-              void uploadFileCard(view, file, onUpload, coords)
+              void uploadFileCard(view, file, onUpload, groups, coords)
               return true
             },
           },
@@ -323,9 +332,10 @@ async function uploadFileCard(
   view: EditorView,
   file: File,
   onUpload: (file: File) => Promise<FileCardAttrs>,
+  groups?: readonly FileGroup[],
   pos?: { left: number; top: number } | number
 ) {
-  const problem = uploadProblem("document", file)
+  const problem = uploadProblem("attachment", file, groups)
   if (problem) {
     toast.error(problem)
     return

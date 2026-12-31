@@ -49,6 +49,7 @@ export function OrganizationPanel() {
   const [requireAdminMfa, setRequireAdminMfa] = useState(false)
   const [memberProfileEditing, setMemberProfileEditing] = useState(true)
   const [knowCommentsEnabled, setKnowCommentsEnabled] = useState(true)
+  const [agentsEnabled, setAgentsEnabled] = useState(false)
   const [publicCoursesEnabled, setPublicCoursesEnabled] = useState(false)
   const [externalSignupPaused, setExternalSignupPaused] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -64,6 +65,7 @@ export function OrganizationPanel() {
       setRequireAdminMfa(data.requireAdminMfa)
       setMemberProfileEditing(data.memberProfileEditing)
       setKnowCommentsEnabled(data.knowCommentsEnabled)
+      setAgentsEnabled(data.agentsEnabled)
       setPublicCoursesEnabled(data.publicCoursesEnabled)
       setExternalSignupPaused(data.externalSignupPaused)
     } catch (err) {
@@ -89,6 +91,7 @@ export function OrganizationPanel() {
     requireAdminMfa !== org.requireAdminMfa ||
     memberProfileEditing !== org.memberProfileEditing ||
     knowCommentsEnabled !== org.knowCommentsEnabled ||
+    agentsEnabled !== org.agentsEnabled ||
     publicCoursesEnabled !== org.publicCoursesEnabled ||
     externalSignupPaused !== org.externalSignupPaused ||
     modules.length !== org.enabledModules.length ||
@@ -103,6 +106,7 @@ export function OrganizationPanel() {
     setRequireAdminMfa(org.requireAdminMfa)
     setMemberProfileEditing(org.memberProfileEditing)
     setKnowCommentsEnabled(org.knowCommentsEnabled)
+    setAgentsEnabled(org.agentsEnabled)
     setPublicCoursesEnabled(org.publicCoursesEnabled)
     setExternalSignupPaused(org.externalSignupPaused)
   }
@@ -118,6 +122,7 @@ export function OrganizationPanel() {
         requireAdminMfa,
         memberProfileEditing,
         ...(org?.knowCommentsAllowed ? { knowCommentsEnabled } : {}),
+        ...(org?.agentsAllowed ? { agentsEnabled } : {}),
         // Turning it on is refused while the instance does not allow it.
         ...(org?.publicCoursesAllowed
           ? { publicCoursesEnabled, externalSignupPaused }
@@ -129,6 +134,7 @@ export function OrganizationPanel() {
       setTimezone(updated.timezone)
       setRequireAdminMfa(updated.requireAdminMfa)
       setMemberProfileEditing(updated.memberProfileEditing)
+      setAgentsEnabled(updated.agentsEnabled)
       setPublicCoursesEnabled(updated.publicCoursesEnabled)
       setExternalSignupPaused(updated.externalSignupPaused)
       // Sidebar and route guards read modules, and dates the zone, from the session user.
@@ -258,6 +264,24 @@ export function OrganizationPanel() {
             checked={org.knowCommentsAllowed && knowCommentsEnabled}
             disabled={saving || !org.knowCommentsAllowed}
             onChange={setKnowCommentsEnabled}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("agents.title")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SettingSwitch
+            id="org-agents"
+            label={t("agents.label")}
+            description={
+              org.agentsAllowed ? t("agents.hint") : t("agents.blockedInstance")
+            }
+            checked={org.agentsAllowed && agentsEnabled}
+            disabled={saving || !org.agentsAllowed}
+            onChange={setAgentsEnabled}
           />
         </CardContent>
       </Card>

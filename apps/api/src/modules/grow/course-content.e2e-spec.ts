@@ -363,6 +363,16 @@ describe("GROW course content e2e", () => {
         "big.pdf",
         "application/pdf",
       ).expect(413);
+      // The name decides the type, whatever the client declares.
+      for (const [name, type, content] of [
+        ["evil.html", "text/plain", Buffer.from("<script>alert(1)</script>")],
+        ["run.ps1", "text/plain", Buffer.from("Get-Process")],
+        ["setup.msi", "application/msword", Buffer.from("d0cf11e0a1b1", "hex")],
+        ["tool.jar", "application/zip", Buffer.from("504b03040000", "hex")],
+      ] as const) {
+        const refused = await upload(id, content, name, type).expect(400);
+        expect(refused.body.code).toBe("FILE_TYPE_UNSUPPORTED");
+      }
       await upload(id, PDF, "a.pdf", "application/pdf", member).expect(404);
 
       const section = await addSection(id, "Files");

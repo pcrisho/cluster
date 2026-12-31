@@ -217,6 +217,53 @@ describe("Auth sweep e2e", () => {
     expect(left.events).toEqual(new Set([rows.events.recent.id]));
   });
 
+  it("--apply removes agents that ended a month ago and apps without any", async () => {
+    const { id: userId } = await user();
+    const oauthClient = (createdAt: Date) =>
+      prisma.oAuthClient.create({
+        data: { id: randomUUID(), name: "App", createdAt },
+      });
+    const agent = (
+      expiresAt: Date,
+      revokedAt: Date | null,
+      clientId: string | null = null,
+    ) =>
+      prisma.agentConnection.create({
+        data: {
+          userId,
+          name: "Agent",
+          canWrite: false,
+          allSpaces: true,
+          expiresAt,
+          revokedAt,
+          clientId,
+        },
+      });
+    const [inUse, unused, fresh] = [
+      await oauthClient(ago(60 * DAY)),
+      await oauthClient(ago(60 * DAY)),
+      await oauthClient(ago(DAY)),
+    ];
+    const keep = [
+      await agent(ahead(DAY), null, inUse.id),
+      await agent(ago(DAY), null),
+      await agent(ahead(DAY), ago(DAY)),
+    ];
+    await agent(ago(31 * DAY), null, unused.id);
+    await agent(ahead(DAY), ago(31 * DAY));
+    await sweepAuth(prisma, { apply: true });
+    const agents = await prisma.agentConnection.findMany({ where: { userId } });
+    expect(agents.map((a) => a.id).sort()).toEqual(
+      keep.map((a) => a.id).sort(),
+    );
+    const clients = await prisma.oAuthClient.findMany({
+      where: { id: { in: [inUse.id, unused.id, fresh.id] } },
+    });
+    expect(clients.map((c) => c.id).sort()).toEqual(
+      [inUse.id, fresh.id].sort(),
+    );
+  });
+
   it("--apply removes learner sign-ups never confirmed, and only those", async () => {
     const org = (await user()).organizationId;
     const learner = async (

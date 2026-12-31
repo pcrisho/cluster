@@ -57,6 +57,7 @@ const isSegmentKey = (segment: string): segment is SegmentKey =>
     "appearance",
     "learners",
     "externals",
+    "agents",
   ].includes(segment)
 
 /** From this many crumbs on, the middle ones collapse into a dropdown. */

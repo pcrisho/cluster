@@ -45,6 +45,13 @@ export interface DocumentListItem {
   updatedAt: string
 }
 
+/** One file with what the reader may do with it. */
+export interface DocumentDetail extends DocumentListItem {
+  canWrite: boolean
+  /** False when the instance turned its code file group off: it can be read, not edited. */
+  formatEnabled: boolean
+}
+
 /** A file found by name, with where it is. */
 export interface FileSearchResult {
   id: string

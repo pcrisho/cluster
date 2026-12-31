@@ -28,7 +28,7 @@ export const en = {
     employeeExisting: {
       subject: "This email already has a Cluster account",
       text: "Hi {name},\n\nSomeone, probably you, tried to sign up for {course} by {organization} with this email. It already belongs to your organization's Cluster account, so it can't be used for a learner account. Sign in with it as usual, or sign up for the course with another email:\n\n{link}\n\nIf it wasn't you, ignore this email.\n",
-      html: '<p>Hi {name},</p><p>Someone, probably you, tried to sign up for <strong>{course}</strong> by {organization} with this email. It already belongs to your organization\'s Cluster account, so it can\'t be used for a learner account.</p><p><a href="{link}">Sign in</a> as usual, or sign up for the course with another email.</p><p>If it wasn\'t you, ignore this email.</p>',
+      html: "<p>Hi {name},</p><p>Someone, probably you, tried to sign up for <strong>{course}</strong> by {organization} with this email. It already belongs to your organization's Cluster account, so it can't be used for a learner account.</p><p><a href=\"{link}\">Sign in</a> as usual, or sign up for the course with another email.</p><p>If it wasn't you, ignore this email.</p>",
     },
     mfaReset: {
       subject: "An administrator reset your Cluster sign-in",
@@ -73,6 +73,10 @@ export const en = {
       subject: "An administrator created a link to reset your Cluster password",
       what: "An administrator of your organization created a link to reset the password of your Cluster account. If you did not expect it, contact your administrator.",
     },
+    agentConnected: {
+      subject: "An AI agent was connected to your Cluster account",
+      what: "An AI agent can now use Cluster on your behalf, with your permissions at most. You can see and revoke it in Settings → Agents.",
+    },
   },
   /** The credentials file of an ADMIN (docs/specs/auth/access-without-mail). */
   exportAccess: {
@@ -96,24 +100,35 @@ export const en = {
     columnHeader: "Column",
     ruleHeader: "What goes in it",
     columns: {
-      node_1: "Main node (client or company). Required while the organization isolates its main nodes.",
-      areas: "An area below the previous level, one level per column. The person goes to the last one filled. Do not leave gaps.",
-      node_1_code: "Code of the main node. When given, the main node is found by its code and never renamed.",
+      node_1:
+        "Main node (client or company). Required while the organization isolates its main nodes.",
+      areas:
+        "An area below the previous level, one level per column. The person goes to the last one filled. Do not leave gaps.",
+      node_1_code:
+        "Code of the main node. When given, the main node is found by its code and never renamed.",
       first_name: "Required for new people. Empty keeps the current name.",
       last_name: "Required for new people. Empty keeps the current name.",
-      email: "Required. It identifies the person: a new address creates a member, an existing member is updated.",
+      email:
+        "Required. It identifies the person: a new address creates a member, an existing member is updated.",
       employee_code: "Employee code, unique in the organization.",
-      position: "Name of an existing position. Positions are not created from the file.",
-      is_node_manager: "yes makes the person the manager of their area, no removes it, empty keeps it.",
+      position:
+        "Name of an existing position. Positions are not created from the file.",
+      is_node_manager:
+        "yes makes the person the manager of their area, no removes it, empty keeps it.",
       entry_date: "Entry date as YYYY-MM-DD or a date cell.",
-      can_create_spaces: "yes allows creating KNOW spaces, no removes it, empty keeps it.",
-      can_delete_spaces: "yes allows deleting KNOW spaces, no removes it, empty keeps it.",
+      can_create_spaces:
+        "yes allows creating KNOW spaces, no removes it, empty keeps it.",
+      can_delete_spaces:
+        "yes allows deleting KNOW spaces, no removes it, empty keeps it.",
     },
     notes: {
       title: "How it works",
-      format: "Only the first sheet is read, up to 2000 rows. Keep the header row as it is.",
-      preview: "Preview first: nothing is written until you apply, and one error stops the whole import.",
-      roles: "Everyone created is a collaborator. Roles and course-manager permission are never changed from this file.",
+      format:
+        "Only the first sheet is read, up to 2000 rows. Keep the header row as it is.",
+      preview:
+        "Preview first: nothing is written until you apply, and one error stops the whole import.",
+      roles:
+        "Everyone created is a collaborator. Roles and course-manager permission are never changed from this file.",
       keep: "People missing from the file are not deactivated. An empty cell keeps the current value.",
       flags: "Yes/no columns accept yes, no, true, false, 1 and 0.",
     },

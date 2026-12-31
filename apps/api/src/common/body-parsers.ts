@@ -13,6 +13,8 @@ export function configureBodyParsers(app: INestApplication): void {
     /^\/api\/v1\/know\/spaces\/[^/]+\/pages\/import$/,
     json({ limit: "2mb" }),
   );
+  // AI agents send whole pages as Markdown.
+  app.use("/api/v1/mcp", json({ limit: "2mb" }));
   // LMS step content (lesson documents, quiz questions): up to 1 MB.
   app.use(
     /^\/api\/v1\/grow\/(sections\/[^/]+\/steps|steps\/[^/]+)$/,

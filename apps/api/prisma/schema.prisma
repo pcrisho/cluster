@@ -19,6 +19,8 @@ enum AccessRole {
 enum Capability {
   KNOW_SPACE_CREATE
   KNOW_SPACE_DELETE
+  /// Connect AI agents that act as this person in KNOW (docs/specs/mcp/know-agents).
+  KNOW_AGENT_CONNECT
   GROW_COURSE_MANAGE
 }
 
@@ -90,6 +92,8 @@ model Organization {
   isolateRootNodes     Boolean @default(false)
   // KNOW page comments (docs/specs/know/page-comments); effective only with InstanceSettings.knowCommentsAllowed.
   knowCommentsEnabled  Boolean @default(true)
+  // People may connect AI agents (docs/specs/mcp/know-agents); effective only with InstanceSettings.agentsAllowed.
+  agentsEnabled        Boolean @default(false)
   // Public courses (docs/specs/grow/public-courses); effective only with InstanceSettings.publicCoursesAllowed.
   publicCoursesEnabled Boolean @default(false)
   // Pauses the sign-up of new external learners; existing ones keep learning.
@@ -174,6 +178,7 @@ model User {
   certificates      Certificate[]
   createdPositions  Position[]            @relation("PositionCreator")
   authSessions      AuthSession[]
+  agentConnections  AgentConnection[]
   passwordLink      PasswordLink?
   mfa               UserMfa?
   mfaRecoveryCodes  MfaRecoveryCode[]
@@ -403,6 +408,8 @@ model AuditLog {
   newValues      Json?
   ipAddress      String?
   userAgent      String?
+  /// The agent that did it on the actor's behalf (docs/specs/mcp/know-agents); null when the person did.
+  agentName      String?
   // NULL = accion en contexto personal
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id])
@@ -619,8 +626,11 @@ model PageVersion {
   author    User     @relation(fields: [authorId], references: [id])
   createdAt DateTime @default(now())
   version   Int
+  /// What a person called it ("v1.0.1", "Approved by Legal"); null for the copies Cluster keeps on its own.
+  label     String?
 
   @@unique([pageId, version])
+  @@unique([pageId, label])
   @@index([pageId, createdAt(sort: Desc)])
   @@map("page_versions")
 }
@@ -1054,6 +1064,12 @@ model InstanceSettings {
   nodeIsolationAllowed Boolean  @default(false)
   // Master switch of KNOW page comments (docs/specs/know/page-comments): off = no organization may use comments.
   knowCommentsAllowed  Boolean  @default(true)
+  // Master switch of AI agents (docs/specs/mcp/know-agents): what an agent reads reaches its model's provider.
+  agentsAllowed        Boolean  @default(false)
+  // KNOW code files (docs/specs/know/code-files): off = no uploads or edits of the group's formats.
+  knowCodeFilesAllowed   Boolean @default(false)
+  // Formats a double click can run (JavaScript, HTML, shell, PowerShell, Batch).
+  knowScriptFilesAllowed Boolean @default(false)
   // Master switch of public courses (docs/specs/grow/public-courses): off = no organization may publish one.
   publicCoursesAllowed Boolean  @default(false)
   // External learners may sign up (organizations can still pause theirs).
@@ -1112,6 +1128,63 @@ model AuthSession {
 
   @@index([userId, revokedAt])
   @@map("auth_sessions")
+}
+
+/// An AI agent a person connected (docs/specs/mcp/know-agents). It acts as that person and never beyond them.
+/// Authentication state, not tenant data: only the system client touches it.
+model AgentConnection {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  canWrite   Boolean
+  /// Every space the person can use; `false` limits it to `spaceIds` (which may become empty).
+  allSpaces  Boolean
+  spaceIds   String[]
+  /// SHA-256 of a personal token.
+  tokenHash  String?   @unique
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+
+  /// Connected with OAuth: the client, and its refresh token as in AuthSession.
+  clientId            String?
+  client              OAuthClient? @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  refreshHash         String?
+  previousRefreshHash String?
+  rotatedAt           DateTime?
+  code                OAuthCode?
+
+  @@index([userId, revokedAt])
+  @@index([clientId])
+  @@map("agent_connections")
+}
+
+/// An OAuth client of the MCP endpoint. `id` is its metadata document's URL (read again when `fetchedAt` is old),
+/// or one we gave it when it registered itself (`fetchedAt` null). Anyone can claim any name.
+model OAuthClient {
+  id           String            @id
+  name         String
+  redirectUris String[]
+  fetchedAt    DateTime?
+  createdAt    DateTime          @default(now())
+  connections  AgentConnection[]
+
+  @@map("oauth_clients")
+}
+
+/// The one-use authorization code of a connection. Kept once used: a second use revokes the connection.
+model OAuthCode {
+  connectionId  String          @id
+  connection    AgentConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  codeHash      String
+  redirectUri   String
+  codeChallenge String
+  expiresAt     DateTime
+  usedAt        DateTime?
+
+  @@map("oauth_codes")
 }
 
 /// Invitation and password-reset links: one live link per person, stored as a hash.

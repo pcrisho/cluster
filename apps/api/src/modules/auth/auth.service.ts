@@ -18,6 +18,7 @@ import {
   loadInstanceSettings,
 } from "../../common/instance-settings";
 import { canCustomize, seedsOf } from "../../common/theme";
+import { enabledFileGroups } from "../../common/file-groups";
 import { slugify } from "../../common/slugify";
 import { contactEmail } from "../../common/contact-email";
 import { effectiveLocale } from "../../common/locale";
@@ -881,6 +882,7 @@ export class AuthService {
               memberProfileEditing: true,
               isolateRootNodes: true,
               knowCommentsEnabled: true,
+              agentsEnabled: true,
             },
           },
           capabilities: { select: { capability: true } },
@@ -907,6 +909,7 @@ export class AuthService {
       requireAdminMfa,
       isolateRootNodes,
       knowCommentsEnabled,
+      agentsEnabled,
       ...organization
     } = user.organization;
     const themingAllowed = canCustomize(settings, { themingEnabled });
@@ -930,6 +933,10 @@ export class AuthService {
         // Effective: the instance switch and the organization's own (docs/specs/know/page-comments).
         knowCommentsEnabled:
           settings.knowCommentsAllowed && knowCommentsEnabled,
+        // Effective: the instance switch and the organization's own (docs/specs/mcp/know-agents).
+        agentsEnabled: settings.agentsAllowed && agentsEnabled,
+        // Code files KNOW accepts (docs/specs/know/code-files); externals have no KNOW.
+        knowFileGroups: isExternal ? [] : enabledFileGroups(settings),
         // Stored seeds stay in the row while a switch is off; they just stop applying.
         theme:
           themingAllowed && Object.values(seeds).some((v) => v !== null)

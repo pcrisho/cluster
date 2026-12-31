@@ -225,6 +225,7 @@ export default function SearchPage() {
                 >
                   <DocumentIcon
                     mimetype={file.mimetype}
+                    name={file.name}
                     className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                   />
                   <div className="min-w-0 flex-1">

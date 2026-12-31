@@ -6,6 +6,7 @@ import {
   type PageMentionsConfig,
 } from "@/lib/rich-text/extensions-client"
 import type { VideoUploadHandler } from "@/lib/rich-text/slash-items"
+import type { FileGroup } from "@/lib/documents/file-types"
 
 export interface EditorCallbacks {
   /**
@@ -27,6 +28,8 @@ export interface EditorCallbacks {
     size: number
     versionNumber: number
   }>
+  /** The code file groups `onFileUpload` accepts besides documents (`useFileGroups`). Fixed at mount. */
+  fileGroups?: readonly FileGroup[]
   /**
    * In-body page creation. Called when the user types `/page`
    * or `[[Title]]`. The host component is expected to open a
@@ -78,6 +81,7 @@ export function useEditorExtensions({
   pageMentions,
   onImageUpload,
   onFileUpload,
+  fileGroups,
   onCreatePage,
   whiteboard,
   lessonVideo,
@@ -85,6 +89,7 @@ export function useEditorExtensions({
   // Fixed at mount like the other callbacks: it decides the node view and the slash item.
   const [board] = useState(whiteboard)
   const [video] = useState(lessonVideo)
+  const [groups] = useState(fileGroups)
   const [has] = useState({
     image: !!onImageUpload,
     file: !!onFileUpload,
@@ -114,6 +119,7 @@ export function useEditorExtensions({
           ? (file) => imageRef.current!(file)
           : undefined,
         onFileUpload: has.file ? (file) => fileRef.current!(file) : undefined,
+        fileGroups: groups,
         onCreatePage: has.page ? (title) => pageRef.current!(title) : undefined,
         whiteboard: board,
         lessonVideo: video,
@@ -134,6 +140,7 @@ export function useEditorExtensions({
       has,
       board,
       video,
+      groups,
     ]
   )
 }
