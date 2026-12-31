@@ -137,7 +137,9 @@ describe("KNOW agent write tools e2e", () => {
       .call("save_page", { space_id: handbook, title: "x" })
       .catch((error: Error) => ({ text: error.message, isError: true }));
     expect(denied.isError).toBe(true);
-    expect(await prisma.page.count({ where: { title: "x" } })).toBe(0);
+    expect(
+      await prisma.page.count({ where: { spaceId: handbook, title: "x" } }),
+    ).toBe(0);
   });
 
   describe("save_page to create", () => {
