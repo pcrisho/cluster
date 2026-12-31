@@ -66,6 +66,7 @@ export const RichTextEditor = memo(function RichTextEditor({
   placeholder,
   onImageUpload,
   onFileUpload,
+  fileGroups,
   onCreatePage,
   className,
   pageMentions,
@@ -107,6 +108,7 @@ export const RichTextEditor = memo(function RichTextEditor({
     pageMentions,
     onImageUpload,
     onFileUpload,
+    fileGroups,
     onCreatePage,
     lessonVideo,
   })

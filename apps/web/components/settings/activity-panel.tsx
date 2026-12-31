@@ -104,6 +104,12 @@ export function ActivityPanel() {
                 <p className="min-w-0 flex-1 text-sm">
                   <span className="font-medium">{name}</span>{" "}
                   {ta.has(key as never) ? ta(key as never) : t("unknown")}
+                  {entry.agentName && (
+                    <span className="text-muted-foreground">
+                      {" "}
+                      {t("viaAgent", { agent: entry.agentName })}
+                    </span>
+                  )}
                 </p>
                 <time
                   dateTime={entry.createdAt}

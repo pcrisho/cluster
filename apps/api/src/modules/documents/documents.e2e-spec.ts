@@ -156,6 +156,89 @@ describe("Documents e2e", () => {
     expect((dl.body as Buffer).toString()).toContain("one");
   });
 
+  describe("two people saving versions of one file", () => {
+    const create = async () => {
+      const res = await upload(
+        manager,
+        `/pages/${pageId}/documents`,
+        pdf("one"),
+      ).expect(201);
+      const { id, currentVersion } = res.body.data;
+      return { id: id as string, v1: currentVersion.id as string };
+    };
+    const save = (id: string, text: string, base?: string) => {
+      const req = upload(manager, `/documents/${id}/versions`, pdf(text));
+      return base ? req.field("baseVersionId", base) : req;
+    };
+    const content = async (id: string, versionId: string) =>
+      (
+        (
+          await http
+            .get(api(`/documents/${id}/versions/${versionId}/download`))
+            .set(manager.auth)
+            .buffer(true)
+            .parse(binary)
+            .expect(200)
+        ).body as Buffer
+      ).toString();
+    const document = (id: string) =>
+      prisma.document.findUniqueOrThrow({
+        where: { id },
+        include: { versions: true },
+      });
+    const objects = (id: string) =>
+      app
+        .get(StorageService)
+        .listObjects(`organizations/${manager.orgId}/documents/${id}/`);
+
+    it("keeps the content of two versions uploaded at once", async () => {
+      const { id } = await create();
+      const texts = ["from Ana", "from Luis"];
+      const saved = await Promise.all(texts.map((text) => save(id, text)));
+      expect(saved.map((r) => r.status)).toEqual([201, 201]);
+      expect(saved.map((r) => r.body.data.version).sort()).toEqual([2, 3]);
+      for (const [i, res] of saved.entries())
+        expect(await content(id, res.body.data.id)).toBe(
+          pdf(texts[i]).toString(),
+        );
+      expect((await document(id)).versionsCount).toBe(3);
+    });
+
+    it("refuses a version based on one that is no longer current", async () => {
+      const { id, v1 } = await create();
+      await save(id, "two", v1).expect(201);
+      const late = await save(id, "late", v1).expect(409);
+      expect(late.body.code).toBe("DOCUMENT_CHANGED");
+      expect((await document(id)).versions).toHaveLength(2);
+      expect(await objects(id)).toHaveLength(2);
+    });
+
+    it("lets only one of two simultaneous saves from the same base in", async () => {
+      const { id, v1 } = await create();
+      const texts = ["from Ana", "from Luis"];
+      const saved = await Promise.all(texts.map((text) => save(id, text, v1)));
+      expect(saved.map((r) => r.status).sort()).toEqual([201, 409]);
+      const winner = saved.findIndex((r) => r.status === 201);
+      const { currentVersionId } = await document(id);
+      expect(currentVersionId).toBe(saved[winner].body.data.id);
+      expect(await content(id, currentVersionId!)).toBe(
+        pdf(texts[winner]).toString(),
+      );
+      expect(await objects(id)).toHaveLength(2);
+    });
+
+    it("accepts as base the version a restore made current", async () => {
+      const { id, v1 } = await create();
+      await save(id, "two").expect(201);
+      await http
+        .post(api(`/documents/${id}/versions/${v1}/restore`))
+        .set(manager.auth)
+        .expect(200);
+      const third = await save(id, "three", v1).expect(201);
+      expect(third.body.data.version).toBe(3);
+    });
+  });
+
   it("deleting a document removes its rows and its files", async () => {
     const created = await upload(
       manager,

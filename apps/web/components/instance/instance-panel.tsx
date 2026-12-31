@@ -96,8 +96,15 @@ export function InstancePanel() {
     try {
       setSettings(await adminApi.updateInstanceSettings(data))
       setIsolationInUse(null)
-      // Modules and, for people with no language of their own, the language come from the session user.
-      if (data.availableModules || data.defaultLocale) await refreshUser()
+      // Modules, the file types KNOW takes and, for people with no language of their own, the language
+      // come from the session user.
+      if (
+        data.availableModules ||
+        data.defaultLocale ||
+        data.knowCodeFilesAllowed !== undefined ||
+        data.knowScriptFilesAllowed !== undefined
+      )
+        await refreshUser()
       toast.success(t("updated"))
     } catch (err) {
       if (err instanceof ApiError && err.code === "ISOLATION_IN_USE") {
@@ -254,6 +261,58 @@ export function InstancePanel() {
               patchSettings({ knowCommentsAllowed }, "knowCommentsAllowed")
             }
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("agents.title")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SettingSwitch
+            id="agents-allowed"
+            label={t("agents.label")}
+            description={t("agents.hint")}
+            checked={settings.agentsAllowed}
+            disabled={savingKey === "agentsAllowed"}
+            onChange={(agentsAllowed) =>
+              patchSettings({ agentsAllowed }, "agentsAllowed")
+            }
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("codeFiles.title")}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <SettingSwitch
+            id="know-code-files-allowed"
+            label={t("codeFiles.code.label")}
+            description={t("codeFiles.code.hint")}
+            checked={settings.knowCodeFilesAllowed}
+            disabled={savingKey === "knowCodeFilesAllowed"}
+            onChange={(knowCodeFilesAllowed) =>
+              patchSettings({ knowCodeFilesAllowed }, "knowCodeFilesAllowed")
+            }
+          />
+          <SettingSwitch
+            id="know-script-files-allowed"
+            label={t("codeFiles.scripts.label")}
+            description={t("codeFiles.scripts.hint")}
+            checked={settings.knowScriptFilesAllowed}
+            disabled={savingKey === "knowScriptFilesAllowed"}
+            onChange={(knowScriptFilesAllowed) =>
+              patchSettings(
+                { knowScriptFilesAllowed },
+                "knowScriptFilesAllowed"
+              )
+            }
+          />
+          <p className="text-sm text-muted-foreground">
+            {t("codeFiles.offHint")}
+          </p>
         </CardContent>
       </Card>
 

@@ -1,3 +1,4 @@
+import type { FileGroup } from "@cluster/editor-schema"
 import type { Seeds } from "@cluster/theme"
 import { isTokenExpiring } from "@/lib/collab/access-token"
 import { networkErrorMessage, translateError } from "@/lib/i18n/error-message"
@@ -15,6 +16,7 @@ type Capability =
   | "KNOW_SPACE_CREATE"
   | "KNOW_SPACE_DELETE"
   | "GROW_COURSE_MANAGE"
+  | "KNOW_AGENT_CONNECT"
 
 type AuthUser = {
   id: string
@@ -49,6 +51,10 @@ type AuthUser = {
     isolated: boolean
     /** KNOW comments are enabled for this organization (instance allows it and org turned it on). */
     knowCommentsEnabled: boolean
+    /** AI agents may be connected: the instance allows it and the organization turned it on (docs/specs/mcp/know-agents). */
+    agentsEnabled: boolean
+    /** Code file groups the instance accepts in KNOW (docs/specs/know/code-files). */
+    knowFileGroups: FileGroup[]
   }
   /** Effective modules: enabled by the instance and by the organization. */
   modules: ModuleKey[]

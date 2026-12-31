@@ -1,9 +1,15 @@
 import { Module } from "@nestjs/common";
 import { PrismaModule } from "../../prisma/prisma.module";
+import { AgentsModule } from "../agents/agents.module";
 import { AuthModule } from "../auth/auth.module";
 import { CollabModule } from "../collab/collab.module";
 import { NotificationModule } from "../notification/notification.module";
 import { OrgModule } from "../org/org.module";
+import { AgentContentService } from "./agent/agent-content.service";
+import { AgentEditService } from "./agent/agent-edit.service";
+import { KnowAgentToolset } from "./agent/know-agent.toolset";
+import { KnowReadTools } from "./agent/know-read.tools";
+import { KnowWriteTools } from "./agent/know-write.tools";
 import { KnowCommentsGateway } from "./know-comments.gateway";
 import { KnowFileAccess } from "./know-file-access";
 import { PageCollabProvider } from "./page-collab.provider";
@@ -41,6 +47,7 @@ import { WhiteboardsService } from "./whiteboards.service";
     OrgModule,
     CollabModule,
     NotificationModule,
+    AgentsModule,
   ],
   // SearchController first: `pages/search` must be registered before `pages/:id`.
   controllers: [
@@ -75,6 +82,11 @@ import { WhiteboardsService } from "./whiteboards.service";
     KnowFileAccess,
     WhiteboardsService,
     WhiteboardCollabProvider,
+    AgentContentService,
+    AgentEditService,
+    KnowReadTools,
+    KnowWriteTools,
+    KnowAgentToolset,
   ],
   exports: [SpaceAccessService],
 })

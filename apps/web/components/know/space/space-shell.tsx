@@ -39,6 +39,7 @@ import { useIsBelow } from "@/hooks/use-mobile"
 import { SpaceProvider, useSpace } from "@/components/know/space/space-context"
 import { SpaceSidebar } from "@/components/know/space/space-sidebar"
 import { SpaceDnd } from "@/components/know/space/space-dnd"
+import { FileViewerHost } from "@/components/shared/documents/file-viewer-host"
 import { useTranslations } from "next-intl"
 
 /** localStorage when available; reads and writes never throw. */
@@ -87,9 +88,20 @@ export function SpaceShell({ children }: { children: ReactNode }) {
   return (
     <SpaceProvider key={spaceId} spaceId={spaceId}>
       <SpaceDnd>
-        <Frame>{children}</Frame>
+        <SpaceFileViewer>
+          <Frame>{children}</Frame>
+        </SpaceFileViewer>
       </SpaceDnd>
     </SpaceProvider>
+  )
+}
+
+function SpaceFileViewer({ children }: { children: ReactNode }) {
+  const { refreshFiles } = useSpace()
+  return (
+    <FileViewerHost onSaved={() => void refreshFiles()}>
+      {children}
+    </FileViewerHost>
   )
 }
 

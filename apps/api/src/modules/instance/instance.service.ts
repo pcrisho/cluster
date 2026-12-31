@@ -37,6 +37,12 @@ const PUBLIC_COURSE_SWITCHES = [
   "externalCapPerOrg",
 ] as const;
 
+/** Code files in KNOW (docs/specs/know/code-files), audited together. */
+const KNOW_FILE_SWITCHES = [
+  "knowCodeFilesAllowed",
+  "knowScriptFilesAllowed",
+] as const;
+
 /** God mode: settings of the whole installation and its organizations (tenants). Uses the system client throughout: it crosses organizations and the bootstrap has no request. */
 @Injectable()
 export class InstanceService implements OnApplicationBootstrap {
@@ -265,6 +271,42 @@ export class InstanceService implements OnApplicationBootstrap {
           entityType: "InstanceSettings",
           entityId: "1",
           ...publicCourses,
+          ipAddress: actor.ipAddress,
+          userAgent: actor.userAgent,
+        });
+      }
+      if (
+        dto.agentsAllowed !== undefined &&
+        dto.agentsAllowed !== stored.agentsAllowed
+      ) {
+        await audit(tx, {
+          action: "InstanceSettings.SET_AGENTS",
+          actorId: actor.userId,
+          organizationId: null,
+          entityType: "InstanceSettings",
+          entityId: "1",
+          oldValues: { agentsAllowed: stored.agentsAllowed },
+          newValues: { agentsAllowed: dto.agentsAllowed },
+          ipAddress: actor.ipAddress,
+          userAgent: actor.userAgent,
+        });
+      }
+      const fileTypes = diff(
+        stored,
+        Object.fromEntries(
+          KNOW_FILE_SWITCHES.filter((key) => dto[key] !== undefined).map(
+            (key) => [key, dto[key]],
+          ),
+        ),
+      );
+      if (Object.keys(fileTypes.newValues).length > 0) {
+        await audit(tx, {
+          action: "InstanceSettings.SET_KNOW_FILE_TYPES",
+          actorId: actor.userId,
+          organizationId: null,
+          entityType: "InstanceSettings",
+          entityId: "1",
+          ...fileTypes,
           ipAddress: actor.ipAddress,
           userAgent: actor.userAgent,
         });

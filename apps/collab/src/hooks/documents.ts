@@ -116,6 +116,8 @@ export function createDocumentHooks(
   ) {
     const { documentName, document, lastTransactionOrigin } = payload
     const { kind, id } = parseDocumentName(documentName)
+    // Whoever asked for this save must know that it did not go through.
+    failed.add(documentName)
     const author =
       isTransactionOrigin(lastTransactionOrigin) &&
       lastTransactionOrigin.source === "connection"

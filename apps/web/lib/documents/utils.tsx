@@ -2,6 +2,7 @@ import {
   File,
   FileArchive,
   FileChartColumn,
+  FileCode,
   FileImage,
   FileSpreadsheet,
   FileText,
@@ -9,8 +10,7 @@ import {
   Presentation,
 } from "lucide-react"
 
-import { fileTypeByMime } from "@/lib/documents/file-types"
-import { fileTypeLabel } from "./file-types"
+import { documentType, fileTypeLabel } from "./file-types"
 import { tPlain } from "@/lib/i18n/plain"
 
 /**
@@ -26,12 +26,14 @@ export type DocumentIconName =
   | "chart"
   | "image"
   | "archive"
+  | "code"
   | "file"
 
-/** Map a MIME type to a logical icon name, through the shared file catalog. */
-export function getMimeIconName(mimetype: string): DocumentIconName {
-  const type = fileTypeByMime(mimetype)
+/** Map a stored file to a logical icon name, through the shared file catalog. */
+export function getMimeIconName(mimetype: string, name = ""): DocumentIconName {
+  const type = documentType(name, mimetype)
   if (!type) return "file"
+  if (type.group) return "code"
   if (type.mime.startsWith("image/")) return "image"
   if (type.mime === "application/pdf") return "pdf"
   if (type.mime.startsWith("application/vnd.ms-powerbi")) return "chart"
@@ -51,18 +53,21 @@ const ICONS_BY_NAME: Record<DocumentIconName, typeof File> = {
   chart: FileChartColumn,
   image: FileImage,
   archive: FileArchive,
+  code: FileCode,
   file: File,
 }
 
-/** The lucide icon for a MIME type. */
+/** The lucide icon of a file; without its `name` a code file looks like plain text. */
 export function DocumentIcon({
   mimetype,
+  name,
   className,
 }: {
   mimetype: string
+  name?: string
   className?: string
 }) {
-  const Icon = ICONS_BY_NAME[getMimeIconName(mimetype)]
+  const Icon = ICONS_BY_NAME[getMimeIconName(mimetype, name)]
   return <Icon className={className} />
 }
 
@@ -78,9 +83,9 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / Math.pow(k, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`
 }
 
-/** Human label for a MIME type ("PDF", "Power BI report"), in the person's language. */
-export function getMimeLabel(mimetype: string): string {
-  return fileTypeLabel(mimetype) ?? tPlain("fileTypes.file")
+/** Human label of a file's type ("PDF", "Power BI report", "SQL"), in the person's language. */
+export function getMimeLabel(mimetype: string, name?: string): string {
+  return fileTypeLabel(mimetype, name) ?? tPlain("fileTypes.file")
 }
 
 /** Where a file lives, with `?file=` so the page (or the space home) opens its viewer. */

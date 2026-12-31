@@ -245,6 +245,7 @@ describe("COLLAB lifecycle integration e2e", () => {
       const first = await h.http
         .post(pageApi(pageId, "/versions"))
         .set(admin.auth)
+        .send({ label: "v1" })
         .expect(201);
       appendParagraph(b.ydoc, "second");
       await until(
@@ -309,6 +310,7 @@ describe("COLLAB lifecycle integration e2e", () => {
       const version = await h.http
         .post(pageApi(pageId, "/versions"))
         .set(admin.auth)
+        .send({ label: "v1" })
         .expect(201);
 
       const real = process.env.COLLAB_URL;

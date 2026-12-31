@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -11,6 +12,8 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { StorageService } from "../storage/storage.service";
 import type { AuthenticatedUser } from "../../common/decorators";
 import { audit } from "../../common/audit.helper";
+import { enabledFileGroups } from "../../common/file-groups";
+import { loadInstanceSettings } from "../../common/instance-settings";
 import {
   documentOwner,
   pageOwner,
@@ -21,7 +24,7 @@ import { SpaceAccessService } from "../know/space-access.service";
 import { orgKeyPrefix } from "../storage/file-url";
 import { acceptFile } from "../storage/file-rules";
 import { buildDocumentKey } from "./document.constants";
-import { toDocumentDto, toVersionDto } from "./document-dto";
+import { documentType, toDocumentDto, toVersionDto } from "./document-dto";
 
 /**
  * Documents service — versioned file attachments that belong to
@@ -50,26 +53,31 @@ export class DocumentsService {
     private readonly access: SpaceAccessService,
   ) {}
 
+  /** Upload rules of a KNOW file, with the code file groups the instance turned on. */
+  private async accept(file: Express.Multer.File | undefined) {
+    const settings = await loadInstanceSettings(this.prisma);
+    return acceptFile("attachment", file, enabledFileGroups(settings));
+  }
+
   // ── Create document (v1) ───────────────────────────────
 
   async createDocument(
     user: AuthenticatedUser,
     owner: MediaOwner,
     file: Express.Multer.File | undefined,
-    name: string | undefined,
     note: string | undefined,
   ) {
     const { orgId, id: userId } = user;
-    const accepted = await acceptFile("document", file);
+    const accepted = await this.accept(file);
 
     await this.access.requireOwner(user, owner, "WRITE");
 
     const documentId = randomUUID();
-    const version = 1;
+    const versionId = randomUUID();
     const key = buildDocumentKey(
       orgId,
       documentId,
-      version,
+      versionId,
       accepted.extension,
     );
 
@@ -85,12 +93,13 @@ export class DocumentsService {
           id: documentId,
           pageId: owner.kind === "page" ? owner.id : null,
           spaceId: owner.kind === "space" ? owner.id : null,
-          name: name?.trim() || accepted.name,
+          name: accepted.name,
           versionsCount: 1,
           createdById: userId,
           versions: {
             create: {
-              version,
+              id: versionId,
+              version: 1,
               mimetype: accepted.mime,
               size: accepted.file.size,
               key,
@@ -186,6 +195,22 @@ export class DocumentsService {
 
   // ── List versions ───────────────────────────────────────
 
+  /** One document with what the reader may do with it, for the viewer. */
+  async getDocument(user: AuthenticatedUser, documentId: string) {
+    const doc = await this.documentFor(user, documentId, "READ");
+    const group = documentType(doc)?.group;
+    return {
+      ...toDocumentDto(doc, doc.currentVersion),
+      canWrite: await this.access.canWriteOwner(user, documentOwner(doc)),
+      /** False when its code group is off: it can be read, not edited. */
+      formatEnabled:
+        !group ||
+        enabledFileGroups(await loadInstanceSettings(this.prisma)).includes(
+          group,
+        ),
+    };
+  }
+
   async listVersions(user: AuthenticatedUser, documentId: string) {
     // We piggy-back on getDocument for the access check.
     await this.documentFor(user, documentId, "READ");
@@ -202,78 +227,94 @@ export class DocumentsService {
 
   // ── New version ─────────────────────────────────────────
 
+  /**
+   * Adds a version and makes it current. With `baseVersionId` (an edit made on that version) it
+   * answers 409 when the current version is another one, so nobody overwrites a change they have
+   * not seen.
+   */
   async createVersion(
     user: AuthenticatedUser,
     documentId: string,
     file: Express.Multer.File | undefined,
-    note: string | undefined,
+    { note, baseVersionId }: { note?: string; baseVersionId?: string } = {},
   ) {
     const { orgId, id: userId } = user;
-    const accepted = await acceptFile("document", file);
+    const accepted = await this.accept(file);
 
     const doc = await this.documentFor(user, documentId, "WRITE");
 
-    // Mimetype MUST match the existing one. Allowing a mimetype
-    // change would silently break the FileCard renderer (which
-    // chose its icon based on the v1 mimetype).
-    if (accepted.mime !== doc.currentVersion?.mimetype) {
-      throw new BadRequestException(
-        `New version mimetype must match the document's existing mimetype (${doc.currentVersion?.mimetype})`,
-      );
+    // The document keeps its name, so a version of another type would be served under the wrong one.
+    if (accepted.type !== documentType(doc)) {
+      throw new BadRequestException({
+        code: "DOCUMENT_TYPE_MISMATCH",
+        message: "The new version must be the same type as the file",
+      });
     }
 
-    const nextVersion = doc.versionsCount + 1;
-    const key = buildDocumentKey(
-      orgId,
-      doc.id,
-      nextVersion,
-      accepted.extension,
-    );
-
+    const versionId = randomUUID();
+    const key = buildDocumentKey(orgId, doc.id, versionId, accepted.extension);
     await this.storage.putObject(key, accepted.file);
 
-    let newVersion;
     try {
-      newVersion = await this.prisma.documentVersion.create({
-        data: {
-          documentId: doc.id,
-          version: nextVersion,
-          mimetype: accepted.mime,
-          size: accepted.file.size,
-          key,
-          authorId: userId,
-          note: note ?? null,
-        },
+      const newVersion = await this.prisma.$transaction(async (tx) => {
+        // Locks the row: a simultaneous save waits here, then sees the version this one leaves current.
+        const { count } = await tx.document.updateMany({
+          where: {
+            id: doc.id,
+            ...(baseVersionId && { currentVersionId: baseVersionId }),
+          },
+          data: { versionsCount: { increment: 1 } },
+        });
+        if (count === 0) {
+          throw new ConflictException({
+            code: "DOCUMENT_CHANGED",
+            message: "Someone saved another version of this file",
+          });
+        }
+        const { versionsCount: version } = await tx.document.findUniqueOrThrow({
+          where: { id: doc.id },
+          select: { versionsCount: true },
+        });
+        const created = await tx.documentVersion.create({
+          data: {
+            id: versionId,
+            documentId: doc.id,
+            version,
+            mimetype: accepted.mime,
+            size: accepted.file.size,
+            key,
+            authorId: userId,
+            note: note ?? null,
+          },
+        });
+        await tx.document.update({
+          where: { id: doc.id },
+          data: { currentVersionId: versionId },
+        });
+        await audit(tx, {
+          action: "DocumentVersion.CREATE",
+          actorId: userId,
+          organizationId: orgId,
+          entityType: "DocumentVersion",
+          entityId: versionId,
+          newValues: {
+            documentId: doc.id,
+            version,
+            mimetype: accepted.mime,
+            size: accepted.file.size,
+          },
+        });
+        return created;
       });
-      await this.prisma.document.update({
-        where: { id: doc.id },
-        data: {
-          currentVersionId: newVersion.id,
-          versionsCount: nextVersion,
-        },
-      });
+      return toVersionDto(doc.id, newVersion);
     } catch (err) {
-      this.logger.error(
-        `Failed to record document version; orphan key=${key}: ${(err as Error).message}`,
-      );
+      await this.storage
+        .deleteFile(key)
+        .catch((e: Error) =>
+          this.logger.warn(`Orphan document file ${key}: ${e.message}`),
+        );
       throw err;
     }
-
-    await audit(this.prisma, {
-      action: "DocumentVersion.CREATE",
-      actorId: userId,
-      organizationId: orgId,
-      entityType: "DocumentVersion",
-      entityId: newVersion.id,
-      newValues: {
-        documentId: doc.id,
-        version: nextVersion,
-        mimetype: accepted.mime,
-        size: accepted.file.size,
-      },
-    });
-
-    return toVersionDto(doc.id, newVersion);
   }
 
   // ── Download specific version ───────────────────────────

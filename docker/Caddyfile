@@ -11,8 +11,11 @@
 		respond 404
 	}
 
-	# Realtime editing: the browser opens a WebSocket here; the prefix is stripped.
-	handle_path /collab/* {
+	# Realtime editing: the browser opens a WebSocket on /collab (NEXT_PUBLIC_COLLAB_URL has no trailing slash, so
+	# /collab/* alone would send it to the web); the prefix is stripped.
+	@collab path /collab /collab/*
+	handle @collab {
+		uri strip_prefix /collab
 		reverse_proxy collab:3002 {
 			# Idle sockets are kept alive by pings; reaching collab fails fast.
 			transport http {

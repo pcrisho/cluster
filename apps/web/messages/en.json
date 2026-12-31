@@ -97,6 +97,12 @@
       },
       "externals": {
         "title": "External participants"
+      },
+      "agents": {
+        "title": "AI agents"
+      },
+      "oauth": {
+        "title": "Connect an AI agent"
       }
     }
   },
@@ -179,6 +185,9 @@
       "SPREADSHEET_TYPE_UNSUPPORTED": "Only Excel workbooks (.xlsx) can be imported.",
       "SPREADSHEET_TOO_LARGE": "Workbooks can be up to 5 MB.",
       "GRADES_INCOMPLETE": "Score every written answer, and only those.",
+      "FILE_TYPE_DISABLED": "The instance administrator does not allow this file type.",
+      "DOCUMENT_TYPE_MISMATCH": "The new version must be the same type as the file.",
+      "DOCUMENT_CHANGED": "Someone saved another version of this file.",
       "DOCUMENT_MOVE_OTHER_SPACE": "A file can only move to a page of its own space.",
       "PAGE_PARENT_INVALID": "A page can't go there. Choose another parent page.",
       "TAG_TAKEN": "This tag already exists.",
@@ -261,7 +270,20 @@
       "PATH_COURSE_NOT_PUBLISHED": "Publish the path’s draft courses first.",
       "PATH_COURSES_INVALID": "Some of these courses no longer exist. Reload and try again.",
       "PATH_PUBLISHED": "A published path can’t be deleted. Archive it instead.",
-      "PATH_STATE": "This path changed in the meantime. Reload and try again."
+      "PATH_STATE": "This path changed in the meantime. Reload and try again.",
+      "VERSION_LABEL_TAKEN": "This page already has a version with that name.",
+      "AGENTS_DISABLED": "AI agents are turned off for this organization.",
+      "AGENTS_NOT_ALLOWED": "The instance does not allow AI agents.",
+      "AGENT_CONNECT_DENIED": "You don’t have permission to connect AI agents. Ask an administrator.",
+      "AGENT_WRITE_DENIED": "You can’t give write access because you don’t edit any space.",
+      "AGENT_SPACE_UNKNOWN": "One of the spaces no longer exists or you can’t read it.",
+      "AGENT_LIMIT_REACHED": "You have too many connected agents. Disconnect one first.",
+      "AGENT_CREDENTIAL_INVALID": "The credential is missing, expired or no longer valid.",
+      "OAUTH_CLIENT_UNKNOWN": "Cluster doesn’t know the app that asks to connect. Start again from the app.",
+      "OAUTH_CLIENT_UNREACHABLE": "Cluster couldn’t read the app’s details from its own address. Try again in a moment.",
+      "OAUTH_REDIRECT_UNKNOWN": "The app wants the answer at an address it did not register, so Cluster won’t continue.",
+      "OAUTH_RESOURCE_UNKNOWN": "The app asks for a different server than this one. Check the address you gave it.",
+      "CONTENT_CHANGED": "Someone changed this while you were editing. Open it again and redo your change."
     }
   },
   "timeZonePicker": {
@@ -296,7 +318,8 @@
       "activity": "Activity",
       "appearance": "Appearance",
       "learners": "Learners",
-      "externals": "External participants"
+      "externals": "External participants",
+      "agents": "AI agents"
     },
     "password": {
       "updated": "Password updated",
@@ -340,7 +363,9 @@
         "KNOW_SPACE_DELETE": "Delete spaces",
         "KNOW_SPACE_DELETE_hint": "Can delete the spaces they manage, with all their pages and files.",
         "GROW_COURSE_MANAGE": "Manage courses",
-        "GROW_COURSE_MANAGE_hint": "Can create, edit, assign, publish and archive any course."
+        "GROW_COURSE_MANAGE_hint": "Can create, edit, assign, publish and archive any course.",
+        "KNOW_AGENT_CONNECT": "Connect AI agents",
+        "KNOW_AGENT_CONNECT_hint": "Can connect an assistant that works as them, with their own access. What it reads is sent to the provider of its model."
       }
     },
     "members": {
@@ -702,7 +727,9 @@
       "learnersTitle": "Learners",
       "learnersDescription": "Accounts of people who signed up for public courses, in every organization. Blocking one signs them out everywhere.",
       "externalsTitle": "External participants",
-      "externalsDescription": "People outside your organization who joined its public courses."
+      "externalsDescription": "People outside your organization who joined its public courses.",
+      "agentsTitle": "AI agents",
+      "agentsDescription": "Let an assistant such as Claude or ChatGPT read and write pages in Cluster as you."
     },
     "profile": {
       "addPhoto": "Add a profile photo",
@@ -790,6 +817,12 @@
         "hint": "Course managers may make a course public: anyone with its link can see it and sign up to take it.",
         "pauseLabel": "Pause external sign-up",
         "pauseHint": "Public courses stay visible, but nobody new can join them. People who already joined keep their access."
+      },
+      "agents": {
+        "title": "AI agents",
+        "label": "Allow AI agents",
+        "hint": "Administrators, and the members you give the “Connect AI agents” permission, can connect an assistant such as Claude or ChatGPT to the knowledge base. It works with that person’s access and never publishes or deletes. What it reads is sent to the provider of its model. Turning this off stops every connected agent at once.",
+        "blockedInstance": "The instance administrator has not allowed AI agents."
       }
     },
     "activity": {
@@ -805,7 +838,8 @@
           "SET_ISOLATION": "changed whether the main nodes are isolated",
           "SET_KNOW_COMMENTS": "changed whether comments are enabled in KNOW",
           "EXPORT_ACCESS": "exported the access details of members without a password",
-          "IMPORT_MEMBERS": "imported members from a spreadsheet"
+          "IMPORT_MEMBERS": "imported members from a spreadsheet",
+          "SET_AGENTS": "changed whether AI agents are allowed"
         },
         "OrgNode": {
           "CREATE": "created an area",
@@ -849,7 +883,8 @@
           "DELETE": "deleted a page"
         },
         "PageVersion": {
-          "CREATE": "saved a page version"
+          "CREATE": "saved a page version",
+          "UPDATE": "renamed a page version"
         },
         "PageComment": {
           "DELETE": "removed a page comment"
@@ -885,11 +920,13 @@
         },
         "InstanceSettings": {
           "SET_NODE_ISOLATION": "changed whether organizations can isolate their main nodes",
+          "SET_KNOW_FILE_TYPES": "changed which code files KNOW accepts",
           "SET_KNOW_COMMENTS": "changed whether organizations can enable comments in KNOW",
           "SET_PUBLIC_COURSES": "changed the public courses settings of the instance",
           "UPDATE_THEME": "changed the instance theme",
           "SET_ORG_THEMING": "changed whether organizations can customize their theme",
-          "SET_BREACH_CHECK": "changed whether passwords are checked against known breaches"
+          "SET_BREACH_CHECK": "changed whether passwords are checked against known breaches",
+          "SET_AGENTS": "changed whether organizations can use AI agents"
         },
         "LearnerAccount": {
           "BLOCK": "blocked a learner account",
@@ -907,8 +944,13 @@
           "ARCHIVE": "archived a learning path",
           "RESTORE": "restored a learning path",
           "DELETE": "deleted a learning path"
+        },
+        "AgentConnection": {
+          "CREATE": "connected an AI agent",
+          "REVOKE": "disconnected an AI agent"
         }
-      }
+      },
+      "viaAgent": "via {agent}"
     },
     "appearance": {
       "title": "Appearance",
@@ -1188,6 +1230,79 @@
       "loadFailed": "Couldn't load the participants",
       "tryAgain": "Try again",
       "report": "See their progress"
+    },
+    "agents": {
+      "connectTitle": "Connect an agent",
+      "connectBody": "It works as you: it reads, creates and edits only what you can. It never publishes or deletes: you review its pages and publish them. What it reads is sent to the provider of its model.",
+      "address": "Address for agents",
+      "addressHint": "Add a custom connector with this address in Claude, ChatGPT or another assistant. It will ask you to sign in here.",
+      "claudeCode": "Claude Code",
+      "tokenTitle": "Can’t sign in from your tool?",
+      "tokenBody": "Create a token and send it in the Authorization header as “Bearer”.",
+      "createToken": "Create token",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Couldn’t copy. Select the text and copy it yourself.",
+      "ownTitle": "Your agents",
+      "ownEmpty": "You haven’t connected any agent",
+      "orgTitle": "Agents of other members",
+      "orgBody": "Every agent connected in the organization. Disconnect any you don’t recognize.",
+      "orgEmpty": "Nobody else has connected an agent",
+      "readOnly": "Read only",
+      "readWrite": "Read and write",
+      "expired": "Expired",
+      "allSpaces": "All their spaces",
+      "ownAllSpaces": "All your spaces",
+      "spaces": "{count, plural, one {# space} other {# spaces}}",
+      "neverUsed": "never used",
+      "used": "last used {when}",
+      "expires": "expires {date}",
+      "disconnect": "Disconnect",
+      "disconnectFor": "Disconnect {name}",
+      "disconnectTitle": "Disconnect {name}?",
+      "disconnectBody": "It stops working at once. What it already wrote stays.",
+      "disconnected": "Agent disconnected",
+      "grant": {
+        "access": "What it can do",
+        "read": "Read",
+        "readHint": "Search and read spaces and pages.",
+        "write": "Read and write",
+        "writeHint": "Also create and edit pages and spaces. New pages are always drafts.",
+        "writeDenied": "You don’t edit any space, so you can only give read access.",
+        "spaces": "Where",
+        "all": "All the spaces I can use",
+        "allHint": "Also the ones I get access to later.",
+        "some": "Only some spaces",
+        "pick": "Choose at least one space",
+        "none": "You can’t use any space yet."
+      },
+      "token": {
+        "title": "Create a token",
+        "body": "Use one token per tool, so you can disconnect each one on its own.",
+        "name": "Name",
+        "namePlaceholder": "For example, Cursor on my laptop",
+        "expires": "Expires in",
+        "days": "{count, plural, one {# day} other {# days}}",
+        "create": "Create token",
+        "readyTitle": "Copy your token",
+        "readyBody": "This is the only time you will see it. Anyone who has it can use Cluster as you, so keep it like a password.",
+        "value": "Token",
+        "done": "Done"
+      },
+      "consent": {
+        "title": "Connect {name} to Cluster?",
+        "body": "It will work as you, {email}, in {organization}.",
+        "target": {
+          "site": "Cluster has not verified this app. “{name}” is the name it gives itself, and it will take you to {target}. Continue only if you just started this there.",
+          "computer": "Cluster has not verified this app. “{name}” is the name it gives itself, and it says it runs on this computer. Continue only if you just started this from an app here.",
+          "app": "Cluster has not verified this app. “{name}” is the name it gives itself, and it will open the application “{target}”. Continue only if you just started this there."
+        },
+        "note": "It never publishes or deletes. What it reads is sent to the provider of its model. You can disconnect it at any time in Settings → AI agents.",
+        "allow": "Allow",
+        "refusedTitle": "This app can’t connect",
+        "doneTitle": "{name} is connected",
+        "doneBody": "You can close this page and go back to the app."
+      }
     }
   },
   "instance": {
@@ -1245,6 +1360,18 @@
       "title": "KNOW comments",
       "label": "Allow comments on KNOW pages",
       "hint": "When on, organizations can enable inline comments and discussion threads on knowledge base pages. Turning this off hides comments everywhere without deleting them."
+    },
+    "codeFiles": {
+      "title": "Code files in KNOW",
+      "code": {
+        "label": "Allow code and configuration files",
+        "hint": "Python, SQL, TypeScript, JSON, YAML and similar. They can be viewed and edited in KNOW."
+      },
+      "scripts": {
+        "label": "Allow scripts and web files",
+        "hint": "JavaScript, HTML, Shell, PowerShell and Batch. They can run on the computer of whoever downloads them, and Cluster does not scan them for viruses."
+      },
+      "offHint": "Turning it off stops uploads and edits of this group. Existing files can still be viewed and downloaded."
     },
     "systemStatus": {
       "title": "System status",
@@ -1313,6 +1440,11 @@
       "noMatchBody": "Try another name or email.",
       "loadFailed": "Couldn't load the learners",
       "tryAgain": "Try again"
+    },
+    "agents": {
+      "title": "AI agents",
+      "label": "Allow AI agents",
+      "hint": "When on, organizations can let their members connect an assistant such as Claude or ChatGPT to the knowledge base. What it reads is sent to the provider of its model. Turning this off stops every connected agent at once."
     }
   },
   "shell": {
@@ -1343,7 +1475,8 @@
       "instance": "Instance",
       "feed": "Feed",
       "activity": "Activity",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "agents": "AI agents"
     },
     "moduleDisabledTitle": "Module not enabled",
     "moduleDisabledDescription": "This module is not enabled for your organization. Ask an administrator if you need it.",
@@ -2082,8 +2215,7 @@
       "confirm": "Move page"
     },
     "page": {
-      "versionSaved": "Version saved",
-      "versionFailed": "Couldn't save the version",
+      "versionSaved": "Version “{version}” saved",
       "exportedReduced": "Exported, with some content reduced",
       "exportLost": "Markdown cannot carry: {items}.",
       "exportFailed": "Couldn't export the page",
@@ -2109,25 +2241,35 @@
       "deleteComments": "{count, plural, one {Its # comment thread goes with it.} other {Its # comment threads go with it.}}",
       "publishWithCommentsTitle": "Publish with open comments?",
       "publishWithCommentsBody": "{count, plural, one {This draft has # open comment thread. Publishing makes it visible to everyone who can read this page.} other {This draft has # open comment threads. Publishing makes them visible to everyone who can read this page.}}",
-      "publishWithCommentsConfirm": "Publish anyway"
+      "publishWithCommentsConfirm": "Publish anyway",
+      "saveVersionBody": "Keeps the page as it is now under a name you choose."
     },
     "versions": {
       "loadFailed": "Couldn't load the versions",
       "compareFailed": "Couldn't load the comparison",
-      "restored": "Version {version} restored",
+      "restored": "“{version}” restored",
       "restoreFailed": "Couldn't restore the version",
-      "versusNow": "Version {version} vs now",
+      "versusNow": "{version} vs now",
       "title": "Version history",
       "legend": "Lines in red are only in the saved version; lines in green are only in the page now.",
-      "count": "{count, plural, one {# saved version} other {# saved versions}}",
+      "count": "{count, plural, one {# version} other {# versions}}",
       "loading": "Loading…",
-      "none": "No versions yet. Use Save version in the page menu, or publish the page, to keep one.",
+      "none": "No versions yet. Use Save version in the page menu to name one. Cluster also keeps an automatic copy when the page is published.",
       "latest": "Latest",
       "compare": "Compare",
       "restore": "Restore",
       "all": "All versions",
       "same": "The page is the same as this version.",
-      "differences": "Differences"
+      "differences": "Differences",
+      "automatic": "Automatic copy",
+      "giveName": "Name this version",
+      "rename": "Rename version",
+      "name": "Name",
+      "nameHint": "Up to 40 characters, for example “v1.0.1” or “Approved by Legal”.",
+      "nameBody": "The name helps you find this version in the history.",
+      "smallChange": "Small change: {version}",
+      "bigChange": "Big change: {version}",
+      "removeName": "Remove name"
     },
     "details": {
       "unknown": "Unknown",
@@ -2372,7 +2514,49 @@
     "current": "Current",
     "downloadVersion": "Download v{version}",
     "restoreVersion": "Restore v{version}",
-    "uploadVersion": "Upload new version"
+    "uploadVersion": "Upload new version",
+    "viewer": {
+      "copy": "Copy",
+      "copied": "Content copied",
+      "copyFailed": "The content could not be copied",
+      "olderVersion": "You are viewing version {version}. There is a newer one.",
+      "notCurrentVersion": "You are viewing version {version}, which is not the current one.",
+      "viewCurrent": "View the current one",
+      "edit": "Edit",
+      "unsaved": "Unsaved",
+      "saved": "Saved as v{version}",
+      "formatDisabled": "The instance administrator does not allow editing this type of file.",
+      "notUtf8": "This file is not in UTF-8 and can only be read. To edit it here, save it as UTF-8 and upload it as a new version.",
+      "mixedEol": "This file mixes line endings; saving will make them the same.",
+      "tooLarge": "The text is over 1 MB. Shorten it to save it.",
+      "discardTitle": "Discard the changes?",
+      "discardBody": "There are unsaved changes and they will be lost.",
+      "discard": "Discard",
+      "keepEditing": "Keep editing",
+      "conflictTitle": "Someone saved another version",
+      "conflictBody": "The file changed while you were editing it. If you save over it, the other version stays in the history.",
+      "overwrite": "Save over it",
+      "discardAndView": "Discard and view the current one"
+    },
+    "search": {
+      "find": "Find",
+      "replaceWith": "Replace with",
+      "next": "next",
+      "previous": "previous",
+      "all": "all",
+      "matchCase": "match case",
+      "regexp": "regular expression",
+      "byWord": "whole word",
+      "replace": "replace",
+      "replaceAll": "replace all",
+      "close": "close",
+      "currentMatch": "current match",
+      "onLine": "on line",
+      "replacedMatches": "$ matches replaced",
+      "replacedOnLine": "match replaced on line $",
+      "goToLine": "Go to line",
+      "go": "go"
+    }
   },
   "grow": {
     "learningTitle": "Learning",

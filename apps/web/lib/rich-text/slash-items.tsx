@@ -24,7 +24,11 @@ import {
   VideoIcon,
 } from "lucide-react"
 
-import { acceptAttribute, uploadProblem } from "@/lib/documents/file-types"
+import {
+  acceptAttribute,
+  uploadProblem,
+  type FileGroup,
+} from "@/lib/documents/file-types"
 import type { FileCardAttrs } from "@/lib/rich-text/extensions/file-card-extension"
 import { pageSlashCommands } from "@/lib/rich-text/page-mentions-config"
 import { EMBED_SLASH_TERMS } from "@/lib/rich-text/embeds"
@@ -57,6 +61,7 @@ export interface SlashItem {
 
 export interface SlashItemOptions {
   onFileUpload?: FileUploadHandler
+  fileGroups?: readonly FileGroup[]
   onImageUpload?: ImageUploadHandler
   canCreatePage?: boolean
   pageMentions?: boolean
@@ -71,6 +76,7 @@ export interface SlashItemOptions {
 export function getSlashItems(opts: SlashItemOptions = {}): SlashItem[] {
   const {
     onFileUpload,
+    fileGroups,
     onImageUpload,
     canCreatePage,
     pageMentions,
@@ -246,8 +252,9 @@ export function getSlashItems(opts: SlashItemOptions = {}): SlashItem[] {
               openFilePicker(
                 editor,
                 range,
-                acceptAttribute("document"),
-                (file) => uploadFileCardFromFile(file, editor, onFileUpload)
+                acceptAttribute("attachment", fileGroups),
+                (file) =>
+                  uploadFileCardFromFile(file, editor, onFileUpload, fileGroups)
               )
             },
           },
@@ -431,9 +438,10 @@ function openFilePicker(
 async function uploadFileCardFromFile(
   file: File,
   editor: Editor,
-  onUpload: FileUploadHandler
+  onUpload: FileUploadHandler,
+  groups?: readonly FileGroup[]
 ) {
-  const problem = uploadProblem("document", file)
+  const problem = uploadProblem("attachment", file, groups)
   if (problem) {
     toast.error(problem)
     return

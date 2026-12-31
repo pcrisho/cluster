@@ -218,6 +218,7 @@ function TreeGap({ pages }: { pages: PageTreeNode[] }) {
         <>
           <DocumentIcon
             mimetype={active.doc.currentVersion.mimetype}
+            name={active.doc.name}
             className="size-4 shrink-0"
           />
           <span className="truncate pr-2">{active.doc.name}</span>

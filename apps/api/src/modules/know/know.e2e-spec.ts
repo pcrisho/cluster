@@ -58,7 +58,7 @@ describe("KNOW e2e", () => {
     })
     spaceB = await mkSpace(managerB, "Space B")
     pageB = (await mkPage(managerB, spaceB, { title: "Secret hello B" })).id
-    versionB = (await http.post(api(`/pages/${pageB}/versions`)).set(managerB.auth).expect(201)).body.data.id
+    versionB = (await http.post(api(`/pages/${pageB}/versions`)).set(managerB.auth).send({ label: "v1" }).expect(201)).body.data.id
   })
 
   afterAll(async () => app?.close())
@@ -75,7 +75,7 @@ describe("KNOW e2e", () => {
       ["PATCH", () => http.patch(api(`/pages/${pageB}/status`)).send({ status: "DRAFT" })],
       ["PATCH", () => http.patch(api(`/pages/${pageB}/move`)).send({ parentId: null, index: 0 })],
       ["POST", () => http.post(api(`/spaces/${spaceB}/pages`)).send({ title: "x" })],
-      ["POST", () => http.post(api(`/pages/${pageB}/versions`)).send({})],
+      ["POST", () => http.post(api(`/pages/${pageB}/versions`)).send({ label: "x" })],
       ["GET", () => http.get(api(`/spaces/${spaceB}/files`))],
       ["DELETE", () => http.delete(api(`/pages/${pageB}`))],
       ["DELETE", () => http.delete(api(`/spaces/${spaceB}`))],
@@ -154,7 +154,7 @@ describe("KNOW e2e", () => {
     it("lists versions without their bodies and returns one with its content", async () => {
       const space = await mkSpace(managerA, "Versions")
       const page = await mkPage(managerA, space, { title: "history" })
-      const saved = await http.post(api(`/pages/${page.id}/versions`)).set(managerA.auth).expect(201)
+      const saved = await http.post(api(`/pages/${page.id}/versions`)).set(managerA.auth).send({ label: "v1" }).expect(201)
 
       const list = await http.get(api(`/pages/${page.id}/versions`)).set(managerA.auth).expect(200)
       expect(list.body.data).toHaveLength(2)
@@ -249,7 +249,7 @@ describe("KNOW e2e", () => {
       spaceId = await mkSpace(managerA, "Hidden")
       draft = (await mkPage(managerA, spaceId, { title: "Draft secret", status: "DRAFT" })).id
       archived = (await mkPage(managerA, spaceId, { title: "Old", status: "ARCHIVED" })).id
-      await http.post(api(`/pages/${draft}/versions`)).set(managerA.auth).send({}).expect(201)
+      await http.post(api(`/pages/${draft}/versions`)).set(managerA.auth).send({ label: "v1" }).expect(201)
       const doc = await http
         .post(api(`/pages/${draft}/documents`))
         .set(managerA.auth)
@@ -449,7 +449,7 @@ describe("KNOW e2e", () => {
       const space = await mkSpace(managerA, "Versions")
       const page = await mkPage(managerA, space, { title: "versions" })
       const results = await Promise.all(
-        [1, 2, 3, 4].map(() => http.post(api(`/pages/${page.id}/versions`)).set(managerA.auth).send({})),
+        [1, 2, 3, 4].map((n) => http.post(api(`/pages/${page.id}/versions`)).set(managerA.auth).send({ label: `v${n}` })),
       )
       expect(results.map((r) => r.status)).toEqual([201, 201, 201, 201])
       const list = await http.get(api(`/pages/${page.id}/versions`)).set(managerA.auth).expect(200)
@@ -467,6 +467,14 @@ describe("KNOW e2e", () => {
       const ok = await createSpace({ name: "Rocket", iconType: "EMOJI", emoji: "🚀" }).expect(201)
       expect(ok.body.data).toMatchObject({ iconType: "EMOJI", emoji: "🚀" })
       await createSpace({ name: "Bad", iconType: "EMOJI" }).expect(400)
+    })
+
+    it("refuses a description the editor schema does not accept", async () => {
+      const image = (src: string) => ({ type: "doc", content: [{ type: "image", attrs: { src } }] })
+      await createSpace({ name: "Bad", descriptionContent: { type: "doc", content: [{ type: "script" }] } }).expect(400)
+      await createSpace({ name: "Bad", descriptionContent: image("organizations/another-org/uploads/a.png") }).expect(400)
+      const text = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "hi" }] }] }
+      await createSpace({ name: "Good", descriptionContent: text }).expect(201)
     })
 
     it("validates icon changes against what the space already has", async () => {
@@ -501,7 +509,7 @@ describe("KNOW e2e", () => {
       await patchPage(page.id, { status: "DRAFT" }).expect(200)
       const versions = async () => (await http.get(api(`/pages/${page.id}/versions`)).set(managerA.auth)).body.data.length
       expect(await versions()).toBe(1) // only the one made on creation
-      await http.post(api(`/pages/${page.id}/versions`)).set(managerA.auth).send({}).expect(201)
+      await http.post(api(`/pages/${page.id}/versions`)).set(managerA.auth).send({ label: "v1" }).expect(201)
       expect(await versions()).toBe(2)
     })
 
@@ -516,10 +524,10 @@ describe("KNOW e2e", () => {
       it.each(routes)("%s: draft to published makes exactly one version, audited, by the actor", async (_n, send) => {
         const space = await mkSpace(managerA, "Publish version")
         const page = await mkPage(managerA, space, { title: "p", status: "DRAFT" })
-        expect(await count(page.id)).toBe(1) // creation
+        expect(await count(page.id)).toBe(0) // a draft keeps none
         const res = await send(page.id, "PUBLISHED").expect(200)
         expect(res.body.versionSaved).toBe(true)
-        expect(await count(page.id)).toBe(2)
+        expect(await count(page.id)).toBe(1)
         const last = await prisma().pageVersion.findFirstOrThrow({ where: { pageId: page.id }, orderBy: { version: "desc" } })
         expect(last.authorId).toBe(managerA.id)
         expect(await prisma().auditLog.count({ where: { action: "PageVersion.CREATE", entityId: last.id } })).toBe(1)
@@ -532,7 +540,7 @@ describe("KNOW e2e", () => {
         await send(page.id, "PUBLISHED").expect(200)
         expect((await send(page.id, "PUBLISHED").expect(200)).body.versionSaved).toBe(false)
         expect((await send(page.id, "DRAFT").expect(200)).body.versionSaved).toBe(false)
-        expect(await count(page.id)).toBe(2) // creation + the one publish
+        expect(await count(page.id)).toBe(1) // the one publish
       })
 
       it("a viewer cannot publish and another organization sees nothing", async () => {
@@ -545,7 +553,7 @@ describe("KNOW e2e", () => {
           await http.patch(api(`/pages/${draft.id}${suffix}`)).set(managerB.auth).send({ status: "PUBLISHED" }).expect(404)
           await http.patch(api(`/pages/${visible.id}${suffix}`)).set(collabA.auth).send({ status: "PUBLISHED" }).expect(403)
         }
-        expect(await count(draft.id)).toBe(1)
+        expect(await count(draft.id)).toBe(0)
       })
     })
   })

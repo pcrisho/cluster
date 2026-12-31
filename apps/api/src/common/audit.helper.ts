@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { getRequestContext } from "./request-context";
 
 export type AuditEntityType =
   | "Organization"
@@ -22,7 +23,8 @@ export type AuditEntityType =
   | "QuizAttempt"
   | "Certificate"
   | "InstanceSettings"
-  | "LearnerAccount";
+  | "LearnerAccount"
+  | "AgentConnection";
 export type AuditAction =
   | "Organization.UPDATE"
   | "Organization.EXPORT_ACCESS"
@@ -53,6 +55,7 @@ export type AuditAction =
   | "Page.UPDATE"
   | "Page.DELETE"
   | "PageVersion.CREATE"
+  | "PageVersion.UPDATE"
   | "PageComment.DELETE"
   | "Document.CREATE"
   | "Document.UPDATE"
@@ -83,12 +86,17 @@ export type AuditAction =
   | "InstanceSettings.SET_BREACH_CHECK"
   | "InstanceSettings.SET_NODE_ISOLATION"
   | "InstanceSettings.SET_KNOW_COMMENTS"
+  | "InstanceSettings.SET_KNOW_FILE_TYPES"
   | "InstanceSettings.SET_PUBLIC_COURSES"
   | "LearnerAccount.BLOCK"
   | "LearnerAccount.UNBLOCK"
   | "Organization.SET_THEMING"
   | "Organization.SET_ISOLATION"
-  | "Organization.SET_KNOW_COMMENTS";
+  | "Organization.SET_KNOW_COMMENTS"
+  | "InstanceSettings.SET_AGENTS"
+  | "Organization.SET_AGENTS"
+  | "AgentConnection.CREATE"
+  | "AgentConnection.REVOKE";
 
 export interface AuditParams {
   action: AuditAction;
@@ -126,6 +134,7 @@ export async function audit(tx: AuditDb, params: AuditParams): Promise<void> {
         | undefined,
       ipAddress: params.ipAddress ?? null,
       userAgent: params.userAgent ?? null,
+      agentName: getRequestContext()?.agent ?? null,
     },
   });
 }

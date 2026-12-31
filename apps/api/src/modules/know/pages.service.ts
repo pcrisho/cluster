@@ -313,8 +313,9 @@ export class PagesService {
       include: { whiteboards: STANDALONE_BOARD },
     });
 
-    // Versions hold TipTap bodies: a whiteboard page has none.
-    if (kind === PageKind.DOCUMENT) await this.versions.snapshot(page, userId);
+    // A draft keeps its first copy when it is published. Versions hold TipTap bodies: a whiteboard page has none.
+    if (kind === PageKind.DOCUMENT && status === PageStatus.PUBLISHED)
+      await this.versions.keepCopy(user, page);
 
     if (dto.tagIds && dto.tagIds.length > 0) {
       const tags = await this.prisma.tag.findMany({
@@ -560,7 +561,7 @@ export class PagesService {
     return { success: true, data: updated, versionSaved };
   }
 
-  /** Publishing (from any other status) keeps a version; true only when this call made one. */
+  /** Publishing (from any other status) keeps a copy; true when the published text is in the history. */
   private versionOnPublish(
     user: AuthenticatedUser,
     before: { status: PageStatus },

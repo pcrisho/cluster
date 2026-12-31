@@ -269,3 +269,56 @@ describe("POST /control/replace", () => {
     expect((await control("replace", { documentName: h.page })).status).toBe(400)
   })
 })
+
+describe("POST /control/replace with what the author read", () => {
+  const read = normalized(fields("saved text"))
+  const next = fields("written by an agent").body
+  const edit = (over: object = {}) =>
+    control("replace", { documentName: h.page, body: next, userId: "ana", expected: read, ...over })
+  /** The page as people have it now. */
+  const seed = async () => {
+    const response = await control("replace", { documentName: h.page, body: read.body })
+    expect(response.status).toBe(200)
+  }
+
+  it("writes body and title, credits the person and answers with what it wrote", async () => {
+    await seed()
+    const before = { ...read, title: "Page title" }
+    const response = await edit({ expected: before, title: "New title" })
+    expect(response.status).toBe(200)
+    const written = { body: normalized(fields("written by an agent")).body, title: "New title" }
+    expect(await response.json()).toEqual({ ok: true, fields: written })
+    expect(api.stored.at(-1)!.fields).toEqual(written)
+    // Saved on request and once more when the connection closes; the first one carries the credit.
+    expect(api.stored.at(-2)!.editors).toEqual(["ana"])
+  })
+
+  it("answers 409 and changes nothing when someone wrote since", async () => {
+    await seed()
+    const ben = connect("ben")
+    await until(() => ben.events.synced, "ben to sync")
+    const saves = api.stored.length
+    expect((await edit({ expected: { ...read, title: "Another title" } })).status).toBe(409)
+    expect((await edit({ expected: fields("older text") })).status).toBe(409)
+    await settle()
+    expect(ydocToFields(ben.ydoc).body).toEqual(read.body)
+    expect(api.stored.slice(saves).every((s) => s.fields.title === "Page title")).toBe(true)
+  })
+
+  it("compares only the body when no title is given", async () => {
+    await seed()
+    expect((await edit({ expected: { body: read.body } })).status).toBe(200)
+  })
+
+  it("answers 503, not success, when the API refuses to save it, and keeps the last good content", async () => {
+    await seed()
+    api.state.storeErrors.push(new CollabApiError("too_large", 413, "too large"))
+    expect((await edit()).status).toBe(503)
+    expect((await control("replace", { documentName: h.page, body: next })).status).toBe(200)
+  })
+
+  it("answers 400 for malformed fields", async () => {
+    for (const over of [{ title: 3 }, { userId: 3 }, { expected: "x" }, { expected: {} }])
+      expect((await edit(over)).status).toBe(400)
+  })
+})

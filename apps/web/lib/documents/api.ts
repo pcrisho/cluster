@@ -1,9 +1,10 @@
-import { api } from "@/lib/api"
+import { api, requestFile } from "@/lib/api"
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api/v1"
 
 import type {
+  DocumentDetail,
   DocumentEnvelope,
   DocumentListItem,
   DocumentVersionRestored,
@@ -37,11 +38,10 @@ export const documentsApi = {
   create: async (
     owner: DocumentOwner,
     file: File,
-    options?: { name?: string; note?: string }
+    options?: { note?: string }
   ): Promise<DocumentListItem> => {
     const form = new FormData()
     form.append("file", file)
-    if (options?.name) form.append("name", options.name)
     if (options?.note) form.append("note", options.note)
     const res = await api.upload<DocumentEnvelope<DocumentListItem>>(
       ownerPath(owner),
@@ -49,6 +49,12 @@ export const documentsApi = {
     )
     return res.data
   },
+
+  /** One file: its current version and what the reader may do with it. */
+  get: (documentId: string): Promise<DocumentDetail> =>
+    api
+      .get<DocumentEnvelope<DocumentDetail>>(`/know/documents/${documentId}`)
+      .then((res) => res.data),
 
   /** Every file of a space: its own (`pageId` null) and its pages'. */
   listSpaceFiles: (spaceId: string) =>
@@ -86,11 +92,17 @@ export const documentsApi = {
   newVersion: async (
     documentId: string,
     file: File,
-    options?: { note?: string }
+    options?: {
+      note?: string
+      /** The version an edit started from: 409 `DOCUMENT_CHANGED` when it is no longer current. */
+      baseVersionId?: string
+    }
   ): Promise<DocumentVersionCreated> => {
     const form = new FormData()
     form.append("file", file)
     if (options?.note) form.append("note", options.note)
+    if (options?.baseVersionId)
+      form.append("baseVersionId", options.baseVersionId)
     const res = await api.upload<DocumentEnvelope<DocumentVersionCreated>>(
       `/know/documents/${documentId}/versions`,
       form
@@ -104,6 +116,17 @@ export const documentsApi = {
         DocumentEnvelope<DocumentVersionRestored>
       >(`/know/documents/${documentId}/versions/${versionId}/restore`, {})
       .then((res) => res.data),
+
+  /** The bytes of a version, for the text viewer. */
+  readBytes: async (
+    documentId: string,
+    versionId: string
+  ): Promise<Uint8Array> => {
+    const { blob } = await requestFile(
+      `/know/documents/${documentId}/versions/${versionId}/download`
+    )
+    return new Uint8Array(await blob.arrayBuffer())
+  },
 
   /** Absolute URL that downloads a version (`Content-Disposition: attachment`). */
   downloadUrl: (documentId: string, versionId: string): string =>

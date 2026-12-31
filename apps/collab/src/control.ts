@@ -4,13 +4,21 @@ import type {
   onStoreDocumentPayload,
 } from "@hocuspocus/server"
 import { createHash, timingSafeEqual } from "node:crypto"
+import { isDeepStrictEqual } from "node:util"
 import { recheck, type RecheckScope } from "./access"
 import { CollabApiError, type ApiClient } from "./api-client"
 import { isWhiteboard } from "./codecs"
-import { InvalidContentError, replaceBody } from "./convert"
+import {
+  InvalidContentError,
+  fieldsToYdoc,
+  replaceBody,
+  replaceFields,
+  ydocToRepairedFields,
+} from "./convert"
 import { parseDocumentName } from "./document-name"
 import { DELETED } from "./hooks/documents"
 import type { Log } from "./log"
+import type { CollabFields } from "./types"
 
 /** A restored body is as big as a page; the API already limits the document to 10 MB. */
 const MAX_BODY_BYTES = 16 * 1024 * 1024
@@ -26,10 +34,12 @@ export interface ControlDeps {
 }
 
 class BadRequest extends Error {}
+/** The document is not what the caller read any more. */
+class Changed extends Error {}
 
 /**
  * Routes the API calls to POST /control/*: recheck access, close a deleted page, save now, and
- * replace the body (restore a version). The secret is compared in constant time; the proxy never
+ * replace the body (restore a version, an agent's edit). The secret is compared in constant time; the proxy never
  * publishes this path. `handle` returns true when the request was a control request.
  */
 export function createControl(deps: ControlDeps) {
@@ -65,8 +75,17 @@ export function createControl(deps: ControlDeps) {
           await flush(instance, documentNameOf(body))
           return send(200), true
         case "/control/replace":
-          await replace(instance, documentNameOf(body), (body as Body).body)
-          return send(200), true
+          return (
+            send(200, {
+              ok: true,
+              fields: await replace(
+                instance,
+                documentNameOf(body),
+                parseReplacement(body)
+              ),
+            }),
+            true
+          )
         default:
           return send(404), true
       }
@@ -109,20 +128,31 @@ export function createControl(deps: ControlDeps) {
       throw new CollabApiError("unavailable", undefined, "the save failed")
   }
 
+  /**
+   * Writes the body (and the title, when given) and answers with the document as written. With
+   * `expected`, only if the live document still is what its author read: compared in the same
+   * transaction, so nothing can come in between.
+   */
   async function replace(
     instance: Hocuspocus,
     documentName: string,
-    body: unknown
-  ) {
-    if (typeof body !== "object" || body === null)
-      throw new BadRequest("body is required")
+    { body, title, expected, userId }: Replacement
+  ): Promise<CollabFields> {
     // Restoring a version replaces a rich-text body; whiteboards have no versions.
     if (isWhiteboard(parseDocumentName(documentName).kind))
       throw new BadRequest("whiteboards cannot be replaced")
-    const direct = await instance.openDirectConnection(documentName, {})
+    const direct = await instance.openDirectConnection(documentName, { userId })
     try {
-      await direct.transact((document) => replaceBody(document, body))
+      let written!: CollabFields
+      await direct.transact((document) => {
+        if (expected && !isSame(ydocToRepairedFields(document).fields, expected))
+          throw new Changed()
+        if (title === undefined) replaceBody(document, body)
+        else replaceFields(document, { body, title })
+        written = ydocToRepairedFields(document).fields
+      })
       await flush(instance, documentName)
+      return written
     } finally {
       await direct.disconnect()
     }
@@ -140,6 +170,54 @@ interface Body {
   id?: unknown
   documentName?: unknown
   body?: unknown
+  title?: unknown
+  expected?: unknown
+  userId?: unknown
+}
+
+interface Replacement {
+  body: Record<string, unknown>
+  title?: string
+  /** Without a title only the body is compared. */
+  expected?: { body: Record<string, unknown>; title?: string }
+  /** Who the change is credited to. */
+  userId?: string
+}
+
+function parseReplacement(input: unknown): Replacement {
+  const { body, title, expected, userId } = input as Body
+  if (!isObject(body)) throw new BadRequest("body is required")
+  if (!isOptionalString(title) || !isOptionalString(userId))
+    throw new BadRequest("title and userId must be text")
+  if (expected === undefined) return { body, title, userId }
+  if (
+    !isObject(expected) ||
+    !isObject(expected.body) ||
+    !isOptionalString(expected.title)
+  )
+    throw new BadRequest("expected must hold a body and, optionally, a title")
+  return {
+    body,
+    title,
+    userId,
+    expected: { body: expected.body, title: expected.title },
+  }
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null
+const isOptionalString = (value: unknown): value is string | undefined =>
+  value === undefined || typeof value === "string"
+
+/** Both through the schema, so a default written or left out makes no difference. */
+function isSame(
+  live: CollabFields,
+  { body, title = live.title }: NonNullable<Replacement["expected"]>
+): boolean {
+  return isDeepStrictEqual(
+    live,
+    ydocToRepairedFields(fieldsToYdoc({ body, title })).fields
+  )
 }
 
 function parseScope(body: unknown): RecheckScope {
@@ -180,6 +258,8 @@ async function readJson(request: onRequestPayload["request"]): Promise<unknown> 
 
 function statusOf(error: unknown, log: Log): [number, unknown] {
   if (error instanceof BadRequest) return [400, { message: error.message }]
+  if (error instanceof Changed)
+    return [409, { message: "the document changed" }]
   if (error instanceof InvalidContentError) return [422, { message: error.message }]
   if (error instanceof CollabApiError && error.kind === "not_found")
     return [404, { message: "document not found" }]

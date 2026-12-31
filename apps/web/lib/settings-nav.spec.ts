@@ -1,8 +1,19 @@
 import type { AuthUser } from "./api"
 import { settingsSections } from "./settings-nav"
 
-const user = (role: AuthUser["role"], isSuperAdmin = false) =>
-  ({ role, isSuperAdmin, modules: [] }) as unknown as AuthUser
+const user = (
+  role: AuthUser["role"],
+  isSuperAdmin = false,
+  extra: object = {}
+) =>
+  ({
+    role,
+    isSuperAdmin,
+    modules: [],
+    capabilities: [],
+    organization: { agentsEnabled: false },
+    ...extra,
+  }) as unknown as AuthUser
 
 const titles = (u: AuthUser | null) => settingsSections(u).map((s) => s.title)
 const hrefs = (u: AuthUser | null, title: string) =>
@@ -11,6 +22,21 @@ const hrefs = (u: AuthUser | null, title: string) =>
     ?.items.map((i) => i.href)
 
 describe("settingsSections", () => {
+  it("shows AI agents to who may connect them, only while they are on", () => {
+    const on = { organization: { agentsEnabled: true }, modules: ["KNOW"] }
+    const may = { capabilities: ["KNOW_AGENT_CONNECT"] }
+    const personal = (role: AuthUser["role"], extra: object) =>
+      hrefs(user(role, false, extra), "personal")
+    const both = ["/settings/account", "/settings/agents"]
+    expect(personal("ADMIN", on)).toEqual(both)
+    expect(personal("COLLABORATOR", { ...on, ...may })).toEqual(both)
+    expect(personal("COLLABORATOR", on)).toEqual(["/settings/account"])
+    expect(personal("COLLABORATOR", may)).toEqual(["/settings/account"])
+    expect(personal("ADMIN", { ...on, modules: ["GROW"] })).toEqual([
+      "/settings/account",
+    ])
+  })
+
   it("shows only Personal to a collaborator", () => {
     expect(titles(user("COLLABORATOR"))).toEqual(["personal"])
   })

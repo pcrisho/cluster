@@ -37,7 +37,7 @@ export const SpaceDescriptionEditor = memo(function SpaceDescriptionEditor({
   const t = useTranslations("know.space")
   const te = useTranslations("know.editor")
   const router = useRouter()
-  const { onImageUpload, onFileUpload } = useKnowUploads({
+  const { onImageUpload, onFileUpload, fileGroups } = useKnowUploads({
     kind: "space",
     id: spaceId,
   })
@@ -82,6 +82,7 @@ export const SpaceDescriptionEditor = memo(function SpaceDescriptionEditor({
       placeholder={t("descriptionPlaceholder")}
       onImageUpload={onImageUpload}
       onFileUpload={onFileUpload}
+      fileGroups={fileGroups}
       onCreatePage={editable ? handleCreatePage : undefined}
     />
   )

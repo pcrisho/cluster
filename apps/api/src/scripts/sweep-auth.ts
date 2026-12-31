@@ -22,6 +22,8 @@ async function main() {
     const counts = await sweepAuth(prisma, { apply, eventsRetentionDays });
     const tables: Record<keyof typeof counts, string> = {
       sessions: "auth_sessions",
+      agents: "agent_connections (ended over 30 days ago)",
+      oauthClients: "oauth_clients (no agent for 30 days)",
       challenges: "auth_challenges",
       links: "password_links",
       throttle: "login_throttle",

@@ -4,6 +4,7 @@ import { useCallback } from "react"
 
 import { compressForKnow } from "@/lib/compress-image"
 import { documentsApi, type DocumentOwner } from "@/lib/documents/api"
+import { useFileGroups } from "@/lib/documents/use-file-groups"
 import { knowApi } from "@/lib/know-api"
 import { useSpace } from "@/components/know/space/space-context"
 
@@ -44,5 +45,5 @@ export function useKnowUploads(owner: DocumentOwner) {
     [kind, id, refreshFiles]
   )
 
-  return { onImageUpload, onFileUpload }
+  return { onImageUpload, onFileUpload, fileGroups: useFileGroups() }
 }

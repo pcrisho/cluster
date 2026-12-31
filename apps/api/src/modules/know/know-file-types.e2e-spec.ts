@@ -12,6 +12,10 @@ const ZIP = Buffer.concat([
   Buffer.from([0x50, 0x4b, 0x03, 0x04]),
   Buffer.alloc(60),
 ]);
+const CFB = Buffer.concat([
+  Buffer.from([0xd0, 0xcf, 0x11, 0xe0]),
+  Buffer.alloc(60),
+]);
 const ftyp = (major: string, ...compatible: string[]) =>
   Buffer.concat([
     Buffer.from([0, 0, 0, 16 + compatible.length * 4]),
@@ -180,6 +184,46 @@ describe("KNOW file types e2e", () => {
         "application/x-msdownload",
       ).expect(400);
       expect(res.body.message).toMatch(/Power BI/);
+    });
+
+    it.each([
+      // Known formats, off until the superadmin turns them on (know-code-files.e2e-spec.ts).
+      [
+        "evil.html",
+        "text/plain",
+        Buffer.from("<script>alert(1)</script>"),
+        "FILE_TYPE_DISABLED",
+      ],
+      [
+        "run.ps1",
+        "text/plain",
+        Buffer.from("Get-Process"),
+        "FILE_TYPE_DISABLED",
+      ],
+      ["setup.msi", "application/msword", CFB, "FILE_TYPE_UNSUPPORTED"],
+      ["tool.jar", "application/zip", ZIP, "FILE_TYPE_UNSUPPORTED"],
+    ])("rejects %s declared as %s", async (name, type, content, code) => {
+      const res = await document(content, name, type).expect(400);
+      expect(res.body.code).toBe(code);
+    });
+
+    it("gives a name without extension the one of its type", async () => {
+      const res = await document(
+        Buffer.from("%PDF-1.4\nx"),
+        "Contrato",
+        "application/pdf",
+      ).expect(201);
+      expect(res.body.data.name).toBe("Contrato.pdf");
+    });
+
+    it("takes the name from the file, never from a form field", async () => {
+      const res = await http
+        .post(api(`/pages/${pageId}/documents`))
+        .set(owner.auth)
+        .field("name", "evil.exe")
+        .attach("file", PNG, { filename: "a.png", contentType: "image/png" })
+        .expect(201);
+      expect(res.body.data.name).toBe("a.png");
     });
 
     it("a new version must be the same type, whatever the browser declares", async () => {

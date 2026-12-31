@@ -1,6 +1,5 @@
 "use client"
 
-import { useState } from "react"
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
 import { Download, FileText } from "lucide-react"
 
@@ -8,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { documentsApi } from "@/lib/documents/api"
 import { DocumentIcon, formatFileSize } from "@/lib/documents/utils"
 
-import { FilePreviewDialog } from "./FilePreviewDialog"
+import { useFileViewer } from "@/components/shared/documents/file-viewer-host"
 import { tPlain } from "@/lib/i18n/plain"
 
 /**
@@ -25,7 +24,31 @@ export function FileCardView(props: NodeViewProps) {
     versionNumber: number
   }
   const { name, mimetype, size, documentId, versionId, versionNumber } = attrs
-  const [previewOpen, setPreviewOpen] = useState(false)
+  const openViewer = useFileViewer()
+
+  const open = () =>
+    openViewer({
+      documentId,
+      versionId,
+      versionNumber,
+      name,
+      mimetype,
+      size,
+      onSaved: (saved) => {
+        // By now the body may be read-only or gone, and this view may show another card (a restored
+        // version reuses it): the file is saved either way.
+        const { editor, getPos } = props
+        if (editor.isDestroyed || !editor.isEditable) return
+        const pos = getPos()
+        const node = pos === undefined ? null : editor.state.doc.nodeAt(pos)
+        if (node?.attrs.documentId !== documentId) return
+        props.updateAttributes({
+          versionId: saved.id,
+          versionNumber: saved.version,
+          size: saved.size,
+        })
+      },
+    })
 
   if (!documentId || !versionId) {
     return (
@@ -51,13 +74,9 @@ export function FileCardView(props: NodeViewProps) {
       className="my-3 flex items-center gap-3 rounded-md border bg-card p-3"
     >
       <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-        <DocumentIcon mimetype={mimetype} className="h-5 w-5" />
+        <DocumentIcon mimetype={mimetype} name={name} className="h-5 w-5" />
       </div>
-      <button
-        type="button"
-        onClick={() => setPreviewOpen(true)}
-        className="min-w-0 flex-1 text-left"
-      >
+      <button type="button" onClick={open} className="min-w-0 flex-1 text-left">
         <p className="truncate font-medium">
           {name || tPlain("editor.untitledFile")}
         </p>
@@ -82,16 +101,6 @@ export function FileCardView(props: NodeViewProps) {
           <Download />
         </a>
       </Button>
-      {previewOpen ? (
-        <FilePreviewDialog
-          documentId={documentId}
-          versionId={versionId}
-          name={name}
-          mimetype={mimetype}
-          size={size}
-          onClose={() => setPreviewOpen(false)}
-        />
-      ) : null}
     </NodeViewWrapper>
   )
 }

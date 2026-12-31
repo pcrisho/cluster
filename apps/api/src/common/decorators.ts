@@ -23,6 +23,16 @@ export interface AuthenticatedUser {
   isExternal: boolean;
   /** The session the request's token belongs to (the `sid`); absent only on collab's internal recheck. */
   sessionId?: string;
+  /** Set when an AI agent acts for the person (docs/specs/mcp/know-agents); absent when it is the person. */
+  agent?: AgentContext;
+}
+
+export interface AgentContext {
+  connectionId: string;
+  name: string;
+  canWrite: boolean;
+  /** The only KNOW spaces it may reach; `null` when it reaches every space the person can. */
+  spaceIds: string[] | null;
 }
 
 export const CurrentUser = createParamDecorator(

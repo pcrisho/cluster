@@ -168,6 +168,7 @@ describe("KNOW whiteboards e2e", () => {
       const version = await http
         .post(api(`/pages/${id}/versions`))
         .set(manager.auth)
+        .send({ label: "v1" })
         .expect(400);
       expect(version.body.code).toBe("PAGE_NOT_DOCUMENT");
       const embedded = await mkBoard(id).expect(400);

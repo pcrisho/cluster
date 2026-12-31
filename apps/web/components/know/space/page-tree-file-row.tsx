@@ -70,6 +70,7 @@ export function TreeFileRow({
         >
           <DocumentIcon
             mimetype={doc.currentVersion.mimetype}
+            name={doc.name}
             className="size-4 shrink-0"
           />
           <span className="truncate">{doc.name}</span>

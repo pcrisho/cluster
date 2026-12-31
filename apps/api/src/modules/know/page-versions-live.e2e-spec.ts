@@ -91,7 +91,7 @@ describe("KNOW page versions on the live document e2e", () => {
   describe("a page that was never opened in live editing", () => {
     it("saves versions and restores through REST without calling collab", async () => {
       const page = await mkPage(false, "before")
-      const first = await http.post(pageUrl(page, "/versions")).set(admin.auth).expect(201)
+      const first = await http.post(pageUrl(page, "/versions")).set(admin.auth).send({ label: "v1" }).expect(201)
       await prisma.page.update({ where: { id: page }, data: { content: doc("after") } })
 
       await http.post(pageUrl(page, `/restore/${first.body.data.id}`)).set(admin.auth).expect(201)
@@ -108,7 +108,7 @@ describe("KNOW page versions on the live document e2e", () => {
       const page = await mkPage(true, "saved")
       typedSinceSave[page] = doc("typed a second ago")
 
-      const res = await http.post(pageUrl(page, "/versions")).set(admin.auth).expect(201)
+      const res = await http.post(pageUrl(page, "/versions")).set(admin.auth).send({ label: "v1" }).expect(201)
 
       expect(calls).toEqual([{ path: "/control/flush", body: { documentName: `know.page:${page}` } }])
       expect(res.body.data.content).toEqual(doc("typed a second ago"))
@@ -117,7 +117,7 @@ describe("KNOW page versions on the live document e2e", () => {
 
     it("Restore keeps the live state as a version, then replaces the live body", async () => {
       const page = await mkPage(true, "old")
-      const old = await http.post(pageUrl(page, "/versions")).set(admin.auth).expect(201)
+      const old = await http.post(pageUrl(page, "/versions")).set(admin.auth).send({ label: "v1" }).expect(201)
       typedSinceSave[page] = doc("written since")
       calls = []
 
@@ -146,11 +146,11 @@ describe("KNOW page versions on the live document e2e", () => {
 
     it("answers 503 and changes nothing while collab is down", async () => {
       const page = await mkPage(true, "old")
-      const old = await http.post(pageUrl(page, "/versions")).set(admin.auth).expect(201)
+      const old = await http.post(pageUrl(page, "/versions")).set(admin.auth).send({ label: "v1" }).expect(201)
       const real = process.env.COLLAB_URL
       process.env.COLLAB_URL = "http://127.0.0.1:1"
       try {
-        await http.post(pageUrl(page, "/versions")).set(admin.auth).expect(503)
+        await http.post(pageUrl(page, "/versions")).set(admin.auth).send({ label: "v1" }).expect(503)
         await http.post(pageUrl(page, `/restore/${old.body.data.id}`)).set(admin.auth).expect(503)
       } finally {
         process.env.COLLAB_URL = real
@@ -164,7 +164,7 @@ describe("KNOW page versions on the live document e2e", () => {
       const mine = await prisma.pageVersion.create({
         data: { pageId: page, title: "v", content: doc("v"), authorId: admin.id, version: 1 },
       })
-      await http.post(pageUrl(page, "/versions")).set(viewer.auth).expect(403)
+      await http.post(pageUrl(page, "/versions")).set(viewer.auth).send({ label: "v1" }).expect(403)
       await http.post(pageUrl(page, `/restore/${mine.id}`)).set(viewer.auth).expect(403)
       expect(calls).toEqual([])
     })

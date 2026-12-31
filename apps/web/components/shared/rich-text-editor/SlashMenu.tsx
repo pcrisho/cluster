@@ -23,10 +23,13 @@ import {
   type VideoUploadHandler,
   type WhiteboardCreateHandler,
 } from "@/lib/rich-text/slash-items"
+import type { FileGroup } from "@/lib/documents/file-types"
 
 export interface SlashCommandOptions {
   /** Shows the "File" item and receives the chosen file. */
   onFileUpload?: FileUploadHandler
+  /** The code file groups that item accepts besides documents. */
+  fileGroups?: readonly FileGroup[]
   /** Shows the "Image" item and receives the chosen image. */
   onImageUpload?: ImageUploadHandler
   /** Shows the "Subpage" item when the host can create pages inline. */
@@ -54,6 +57,7 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
   addProseMirrorPlugins() {
     const {
       onFileUpload,
+      fileGroups,
       onImageUpload,
       canCreatePage,
       pageMentions,
@@ -73,6 +77,7 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
           filterSlashItems(
             getSlashItems({
               onFileUpload,
+              fileGroups,
               onImageUpload,
               canCreatePage,
               pageMentions,

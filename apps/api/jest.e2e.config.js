@@ -17,6 +17,8 @@ module.exports = {
           emitDecoratorMetadata: true,
           strictNullChecks: true,
           skipLibCheck: true,
+          // Transpile only: `pnpm typecheck` covers the specs, and type-checking here takes the one process past 2 GB in CI.
+          isolatedModules: true,
         },
       },
     ],

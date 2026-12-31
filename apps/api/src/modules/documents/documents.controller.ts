@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -50,18 +51,17 @@ export class DocumentsController {
   @Throttle({ default: { limit: 60, ttl: 60000 } })
   @Post("pages/:pageId/documents")
   @HttpCode(HttpStatus.CREATED)
-  @FileUpload("document")
+  @FileUpload("attachment")
   async create(
     @Param("pageId") pageId: string,
     @UploadedFile() file: Express.Multer.File,
-    @Body() body: { name?: string; note?: string },
+    @Body() body: { note?: string },
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const data = await this.documentsService.createDocument(
       user,
       pageOwner(pageId),
       file,
-      body?.name,
       body?.note,
     );
     return { success: true, data };
@@ -70,20 +70,28 @@ export class DocumentsController {
   @Throttle({ default: { limit: 60, ttl: 60000 } })
   @Post("spaces/:spaceId/documents")
   @HttpCode(HttpStatus.CREATED)
-  @FileUpload("document")
+  @FileUpload("attachment")
   async createInSpace(
     @Param("spaceId") spaceId: string,
     @UploadedFile() file: Express.Multer.File,
-    @Body() body: { name?: string; note?: string },
+    @Body() body: { note?: string },
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const data = await this.documentsService.createDocument(
       user,
       spaceOwner(spaceId),
       file,
-      body?.name,
       body?.note,
     );
+    return { success: true, data };
+  }
+
+  // ── Read one ────────────────────────────────────────────
+
+  @Throttle({ default: { limit: 1200, ttl: 60000 } })
+  @Get("documents/:id")
+  async get(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
+    const data = await this.documentsService.getDocument(user, id);
     return { success: true, data };
   }
 
@@ -104,19 +112,24 @@ export class DocumentsController {
   @Throttle({ default: { limit: 60, ttl: 60000 } })
   @Post("documents/:id/versions")
   @HttpCode(HttpStatus.CREATED)
-  @FileUpload("document")
+  @FileUpload("attachment")
   async newVersion(
     @Param("id") id: string,
     @UploadedFile() file: Express.Multer.File,
-    @Body() body: { note?: string },
+    @Body() body: { note?: string; baseVersionId?: unknown },
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const data = await this.documentsService.createVersion(
-      user,
-      id,
-      file,
-      body?.note,
-    );
+    const baseVersionId = body?.baseVersionId;
+    // A repeated form field arrives as an array.
+    if (
+      baseVersionId !== undefined &&
+      (typeof baseVersionId !== "string" || !baseVersionId)
+    )
+      throw new BadRequestException("baseVersionId must be a version id");
+    const data = await this.documentsService.createVersion(user, id, file, {
+      note: body?.note,
+      baseVersionId,
+    });
     return { success: true, data };
   }
 

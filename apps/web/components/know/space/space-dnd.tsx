@@ -333,6 +333,7 @@ export function SpaceDnd({ children }: { children: ReactNode }) {
                 active.kind === "file" ? (
                   <DocumentIcon
                     mimetype={active.doc.currentVersion.mimetype}
+                    name={active.doc.name}
                     className="size-4 shrink-0 text-muted-foreground"
                   />
                 ) : (

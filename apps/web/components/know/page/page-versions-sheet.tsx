@@ -1,13 +1,17 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { ArrowLeftIcon, GitCompareIcon, RotateCcwIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  GitCompareIcon,
+  RotateCcwIcon,
+  TagIcon,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { ApiError, getErrorMessage } from "@/lib/api"
 import { diffLines, type DiffLine } from "@/lib/line-diff"
 import { knowApi, type PageVersionSummary } from "@/lib/know-api"
-import { pageTitle } from "@/lib/page-title"
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -17,7 +21,6 @@ import {
   ItemContent,
   ItemDescription,
   ItemGroup,
-  ItemMedia,
   ItemTitle,
 } from "@/components/ui/item"
 import {
@@ -28,6 +31,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import { VersionLabelDialog } from "@/components/know/page/version-label-dialog"
 import { useDates } from "@/lib/i18n/use-dates"
 import { useTranslations } from "next-intl"
 
@@ -53,12 +57,14 @@ export function PageVersionsSheet({
   onOpenChange,
   onRestored,
 }: PageVersionsSheetProps) {
-  const tc = useTranslations("common")
   const t = useTranslations("know.versions")
   const dates = useDates()
   const [versions, setVersions] = useState<PageVersionSummary[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [comparison, setComparison] = useState<Comparison | null>(null)
+  const [naming, setNaming] = useState<PageVersionSummary | null>(null)
+  const nameOf = (version: PageVersionSummary) =>
+    version.label ?? t("automatic")
 
   useEffect(() => {
     if (!open) return
@@ -107,7 +113,7 @@ export function PageVersionsSheet({
     setBusy(version.id)
     try {
       await knowApi.restorePageVersion(pageId, version.id)
-      toast.success(t("restored", { version: version.version }))
+      toast.success(t("restored", { version: nameOf(version) }))
       onRestored()
       handleOpenChange(false)
     } catch (err) {
@@ -121,6 +127,16 @@ export function PageVersionsSheet({
     }
   }
 
+  const setLabel = async (label: string | null) => {
+    if (!naming) return
+    await knowApi.labelPageVersion(pageId, naming.id, label)
+    setVersions(
+      (list) =>
+        list?.map((v) => (v.id === naming.id ? { ...v, label } : v)) ?? null
+    )
+    setNaming(null)
+  }
+
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
@@ -131,7 +147,7 @@ export function PageVersionsSheet({
         <SheetHeader>
           <SheetTitle>
             {comparison
-              ? t("versusNow", { version: comparison.version.version })
+              ? t("versusNow", { version: nameOf(comparison.version) })
               : t("title")}
           </SheetTitle>
           <SheetDescription>
@@ -162,14 +178,11 @@ export function PageVersionsSheet({
             <ItemGroup>
               {versions.map((v, index) => (
                 <Item key={v.id} variant="outline" size="sm">
-                  <ItemMedia variant="icon">
-                    <Badge variant="secondary">
-                      {tc("version", { version: v.version })}
-                    </Badge>
-                  </ItemMedia>
                   <ItemContent>
-                    <ItemTitle>
-                      {pageTitle(v.title)}
+                    <ItemTitle
+                      className={cn(!v.label && "text-muted-foreground")}
+                    >
+                      <span className="break-words">{nameOf(v)}</span>
                       {index === 0 && (
                         <Badge variant="outline">{t("latest")}</Badge>
                       )}
@@ -179,7 +192,7 @@ export function PageVersionsSheet({
                       {dates.relative(v.createdAt)}
                     </ItemDescription>
                   </ItemContent>
-                  <ItemActions>
+                  <ItemActions className="basis-full">
                     <Button
                       variant="ghost"
                       size="xs"
@@ -189,6 +202,18 @@ export function PageVersionsSheet({
                       <GitCompareIcon data-icon="inline-start" />
                       {t("compare")}
                     </Button>
+                    {canEdit && (
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        disabled={busy !== null}
+                        aria-label={v.label ? t("rename") : t("giveName")}
+                        title={v.label ? t("rename") : t("giveName")}
+                        onClick={() => setNaming(v)}
+                      >
+                        <TagIcon />
+                      </Button>
+                    )}
                     {canEdit && (
                       <Button
                         variant="ghost"
@@ -206,6 +231,16 @@ export function PageVersionsSheet({
             </ItemGroup>
           )}
         </div>
+        {naming && (
+          <VersionLabelDialog
+            title={naming.label ? t("rename") : t("giveName")}
+            description={t("nameBody")}
+            labels={versions?.map((v) => v.label) ?? null}
+            current={naming.label}
+            onClose={() => setNaming(null)}
+            onSubmit={setLabel}
+          />
+        )}
       </SheetContent>
     </Sheet>
   )

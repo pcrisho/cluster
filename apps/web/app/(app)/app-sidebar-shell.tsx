@@ -46,6 +46,8 @@ const PLACEHOLDER_USER: AuthUser = {
     memberProfileEditing: true,
     isolated: false,
     knowCommentsEnabled: true,
+    agentsEnabled: false,
+    knowFileGroups: [],
   },
   modules: [],
   capabilities: [],

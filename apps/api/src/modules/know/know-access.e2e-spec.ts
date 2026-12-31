@@ -229,7 +229,7 @@ describe("KNOW access e2e", () => {
     it("is for editors; viewers can read the page but not its history", async () => {
       await get(editor, `/pages/${secretPublished}/versions`).expect(200)
       await get(viewer, `/pages/${secretPublished}/versions`).expect(403)
-      const versionId = (await send("post", editor, `/pages/${secretPublished}/versions`).expect(201)).body.data.id
+      const versionId = (await send("post", editor, `/pages/${secretPublished}/versions`, { label: "v1" }).expect(201)).body.data.id
       await get(editor, `/pages/${secretPublished}/versions/${versionId}`).expect(200)
       await get(viewer, `/pages/${secretPublished}/versions/${versionId}`).expect(403)
       await get(outsider, `/pages/${secretPublished}/versions`).expect(404)
@@ -273,8 +273,8 @@ describe("KNOW access e2e", () => {
       await send("patch", viewer, `/pages/${page}`, { iconType: "LUCIDE" }).expect(403)
       await send("patch", viewer, `/pages/${page}/move`, { parentId: null, index: 0 }).expect(403)
       await send("patch", editor, `/pages/${page}/move`, { parentId: null, index: 0 }).expect(200)
-      await send("post", viewer, `/pages/${page}/versions`).expect(403)
-      await send("post", editor, `/pages/${page}/versions`).expect(201)
+      await send("post", viewer, `/pages/${page}/versions`, { label: "v1" }).expect(403)
+      await send("post", editor, `/pages/${page}/versions`, { label: "v1" }).expect(201)
       await send("delete", viewer, `/pages/${page}`).expect(403)
       await send("delete", editor, `/pages/${page}`).expect(200)
     })

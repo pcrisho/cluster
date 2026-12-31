@@ -13,7 +13,7 @@ import { isCrosser } from "../org/partition";
 import { PartitionService } from "../org/partition.service";
 import { CreateSpaceDto } from "./dto/create-space.dto";
 import { UpdateSpaceDto } from "./dto/update-space.dto";
-import { assertIconFields } from "./know-validation";
+import { assertIconFields, assertPageContent } from "./know-validation";
 import { pageDocumentName } from "./page-collab.provider";
 import { spaceDocumentName } from "./space-collab.provider";
 import { KnowMediaService } from "./know-media.service";
@@ -109,6 +109,8 @@ export class SpacesService {
       iconType === "LUCIDE" ? (dto.icon ?? "book-open") : null,
       dto.emoji ?? null,
     );
+    if (dto.descriptionContent != null)
+      assertPageContent(dto.descriptionContent, orgId);
     const isolated = await this.partition.isolated(orgId);
     if (dto.restricted === false) this.assertMayOpen(user, isolated);
 
